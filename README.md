@@ -88,3 +88,15 @@ lua5.1 tests/run_match.lua match SideswipeBot.lua tests/baseline_v0.6.0.lua 300 
 ```
 
 `tests/baseline_v0.6.0.lua` is the previous version, kept for head-to-head comparison.
+
+Mock results (300 s matches, each seed played with both side assignments):
+
+| Matchup | 1v1 goals | 2v2 goals |
+| --- | --- | --- |
+| 1.0.0 vs 0.6.0 (20 matches each) | **404 – 301** (57%) | **373 – 312** (54%) |
+| control: 1.0.0 vs 1.0.0 (8 matches) | 328 – 325 | 229 – 207 |
+| control: 0.6.0 vs 0.6.0 (8 matches) | 125 – 125 | 137 – 130 |
+
+The new version wins every kickoff first touch in the mock. These numbers come from the
+mock's physics; how it plays in the real game still needs checking in-game (use
+`ExportTrace()` to capture what it did).
