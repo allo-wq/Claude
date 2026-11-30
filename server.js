@@ -168,28 +168,68 @@ app.get("/api/verify", (req, res) => {
   res.json(keys.verify(req.query.key, req.query.hwid));
 });
 
-function pickGame(placeId) {
-  const id = Number(placeId);
-  const match = config.games.find((g) => [].concat(g.placeId ?? []).map(Number).includes(id));
-  return match || config.games.find((g) => g.universal);
+// A game can list several scripts ("kinds"), or just one `file`.
+function scriptsOf(g) {
+  if (Array.isArray(g.scripts) && g.scripts.length) return g.scripts;
+  return g.file ? [{ name: "Main Script", file: g.file }] : [];
 }
 
-// Returns the protected game script, but only for a valid key.
+/** Index of the game whose placeId matches exactly, or -1. */
+function exactGameIndex(placeId) {
+  const id = Number(placeId);
+  return config.games.findIndex((g) => [].concat(g.placeId ?? []).map(Number).includes(id));
+}
+
+/** The game for this place: exact match, else the universal one, else -1. */
+function gameIndexForPlace(placeId) {
+  const i = exactGameIndex(placeId);
+  return i >= 0 ? i : config.games.findIndex((g) => g.universal);
+}
+
+// The list of games and scripts the loader shows in its picker.
+app.get("/api/scripts", (req, res) => {
+  const result = keys.verify(req.query.key, req.query.hwid);
+  if (!result.valid) return res.json(result);
+  const here = exactGameIndex(req.query.place);
+  const games = config.games
+    .map((g, id) => ({
+      id,
+      name: g.name,
+      status: g.status || "Working",
+      here: id === here,
+      universal: Boolean(g.universal),
+      scripts: scriptsOf(g).map((s, sid) => ({ id: sid, name: s.name })),
+    }))
+    .filter((g) => g.scripts.length)
+    .sort((a, b) => Number(b.here) - Number(a.here));
+  res.json({ valid: true, message: result.message, games });
+});
+
+// Returns one protected script, but only for a valid key.
+// ?game=<id>&script=<id> picks it; without them, it uses the game you're in.
 app.get("/api/script", (req, res) => {
   res.type("text/plain");
   const result = keys.verify(req.query.key, req.query.hwid);
   if (!result.valid) return res.send(luaError(result.message));
-  const gameInfo = pickGame(req.query.place);
-  if (!gameInfo) return res.send(luaError("This game isn't supported yet. Check our Discord!"));
+  const gi = req.query.game !== undefined ? Number(req.query.game) : gameIndexForPlace(req.query.place);
+  const g = Number.isInteger(gi) ? config.games[gi] : undefined;
+  if (!g) return res.send(luaError("This game isn't supported yet. Check our Discord!"));
+  if (String(g.status).toLowerCase() === "patched") {
+    return res.send(luaError(`${g.name} is patched right now. Check our Discord for updates.`));
+  }
+  const si = req.query.script !== undefined ? Number(req.query.script) : 0;
+  const script = Number.isInteger(si) ? scriptsOf(g)[si] : undefined;
+  if (!script) return res.send(luaError("That script doesn't exist."));
   let src;
   try {
-    src = fs.readFileSync(path.join(SCRIPTS_DIR, "games", path.basename(gameInfo.file)), "utf8");
+    src = fs.readFileSync(path.join(SCRIPTS_DIR, "games", path.basename(script.file)), "utf8");
   } catch {
-    return res.send(luaError(`Script file for ${gameInfo.name} is missing.`));
+    return res.send(luaError(`The ${script.name} file for ${g.name} is missing.`));
   }
   const header =
     `local Hub = { Name = ${luaStr(config.siteName)}, Discord = ${luaStr(config.discordInvite)}, ` +
-    `Game = ${luaStr(gameInfo.name)}, ExpiresAt = ${result.expiresAt ? Math.floor(result.expiresAt / 1000) : "nil"} }\n`;
+    `Game = ${luaStr(g.name)}, Script = ${luaStr(script.name)}, ` +
+    `ExpiresAt = ${result.expiresAt ? Math.floor(result.expiresAt / 1000) : "nil"} }\n`;
   res.send(header + src);
 });
 

@@ -1,12 +1,13 @@
 --[[
     UNIVERSAL SCRIPT
-    Runs in every game that doesn't have its own entry in config.js.
+    Shows as "Universal" in the picker and works in any game.
     Only players with a valid key ever receive this file.
 
     The server adds a `Hub` table at the top for you to use:
         Hub.Name       -- your hub's name
         Hub.Discord    -- your Discord invite
-        Hub.Game       -- name of the matched game entry
+        Hub.Game       -- the game the player picked
+        Hub.Script     -- the kind of script they picked
         Hub.ExpiresAt  -- unix time the key expires (nil for lifetime keys)
 
     Replace everything below with your own script.

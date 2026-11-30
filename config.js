@@ -48,14 +48,29 @@ module.exports = {
   // Executors shown on the homepage.
   executors: ["Delta", "Codex", "Arceus X", "Fluxus", "Hydrogen", "Wave"],
 
-  // Games your hub supports.
+  // Games your hub supports. Players pick a game, then the kind of script they want.
   //  - `placeId`: the number in the game's Roblox URL (roblox.com/games/<placeId>/...).
   //    Use a list like [111, 222] if one game has several places.
-  //  - `file`: the script inside scripts/games/ that runs in that game.
-  //  - `status`: "Working", "Updating" or "Patched".
-  //  - The entry with `universal: true` runs in any game that isn't listed.
+  //    The game the player is in shows at the top of the list.
+  //  - `scripts`: the kinds of script for that game. Each `file` is in scripts/games/.
+  //    If a game has only one script, it runs right after the game is picked.
+  //  - `status`: "Working", "Updating" or "Patched" (patched games can't be run).
+  //  - `universal: true` marks the game that works anywhere.
   games: [
-    { name: "Universal", universal: true, file: "universal.lua", status: "Working" },
-    { name: "Example Game", placeId: 1234567890, file: "example-game.lua", status: "Updating" },
+    {
+      name: "Universal",
+      universal: true,
+      status: "Working",
+      scripts: [{ name: "Main Script", file: "universal.lua" }],
+    },
+    {
+      name: "Example Game",
+      placeId: 1234567890,
+      status: "Working",
+      scripts: [
+        { name: "Auto Farm", file: "example-autofarm.lua" },
+        { name: "ESP", file: "example-esp.lua" },
+      ],
+    },
   ],
 };

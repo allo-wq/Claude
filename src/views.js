@@ -70,6 +70,11 @@ function scriptBox(base, id = "loader") {
   </div>`;
 }
 
+function scriptNames(g) {
+  const names = (Array.isArray(g.scripts) && g.scripts.length ? g.scripts : g.file ? [{ name: "Main Script" }] : []).map((x) => x.name);
+  return (g.universal ? "Any game · " : "") + names.join(" · ");
+}
+
 function statusClass(status) {
   const s = String(status).toLowerCase();
   return s === "working" ? "good" : s === "patched" ? "bad" : "warn";
@@ -84,7 +89,7 @@ function home({ base }) {
         <div class="game-icon">${h(g.name.charAt(0).toUpperCase())}</div>
         <div class="game-info">
           <strong>${h(g.name)}</strong>
-          <span class="muted small">${g.universal ? "Runs in any game" : "Game script"}</span>
+          <span class="muted small">${h(scriptNames(g))}</span>
         </div>
         <span class="status ${statusClass(g.status)}">${h(g.status)}</span>
       </div>`
@@ -95,7 +100,7 @@ function home({ base }) {
     [icon.copy, "Copy the script", "Copy the loader below and paste it into Delta or any supported executor."],
     [icon.play, "Execute it", "Run it in game. The " + site + " key window pops up."],
     [icon.key, "Get a free key", `Tap <b>Get Key</b>, open the link and finish the checkpoints. Keys last ${config.keyDurationHours} hours.`],
-    [icon.shield, "Paste &amp; play", "Paste your key and tap <b>Check Key</b>. It's saved, so you won't need it again until it expires."],
+    [icon.shield, "Pick &amp; play", "Paste your key and tap <b>Check Key</b>, then pick your game and the script you want. Your key is saved until it expires."],
   ]
     .map(
       ([ic, t, d], i) => `<div class="step card">

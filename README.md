@@ -5,6 +5,7 @@ A script hub website with a key system for Delta and other Roblox executors.
 - **Homepage**: shows your hub name, the loader script with a Copy button, how it works, supported games, and your Discord.
 - **Get Key page**: players finish checkpoints (a timer, or your ad links) and get a key that lasts 24 hours.
 - **Key window in Roblox**: the loader opens a window where players paste their key. The key is saved on their device.
+- **Script picker**: after the key check, players pick a game, then the kind of script they want (e.g. Auto Farm or ESP). The game they're in shows first.
 - **Device lock**: a key locks to the first device that uses it, so people can't share keys.
 - **Protected scripts**: your real scripts are only sent to players with a valid key. Each game can have its own script.
 - **Admin panel** (`/admin`): make premium or lifetime keys, delete keys, and reset device locks.
@@ -20,9 +21,23 @@ Open **`config.js`** and change:
 | `keyPrefix` | Start of every key, e.g. `ASTRA-XXXX-...` |
 | `keyDurationHours` | How long free keys last |
 | `checkpoints` | How many checkpoints, and your ad links (optional) |
-| `games` | Games your hub supports and which script runs in each |
+| `games` | Games in the picker, and the kinds of script for each |
 
-Put your scripts in **`scripts/games/`**. `universal.lua` runs in any game that isn't listed in `config.js`.
+Put your scripts in **`scripts/games/`**, then list them under a game in `config.js`:
+
+```js
+{
+  name: "My Game",
+  placeId: 1234567890,          // from roblox.com/games/1234567890/...
+  status: "Working",            // "Working", "Updating" or "Patched"
+  scripts: [
+    { name: "Auto Farm", file: "my-game-autofarm.lua" },
+    { name: "ESP", file: "my-game-esp.lua" },
+  ],
+},
+```
+
+If a game has only one script, it runs as soon as the player picks the game.
 
 ## 2. Run it on your computer (to test)
 
@@ -87,5 +102,6 @@ Player runs loader  ──►  /loader.lua           (key window)
 Get Key button      ──►  /getkey               (checkpoints → key)
 Linkvertise done    ──►  /getkey/next?hash=…   (hash confirmed with Linkvertise)
 Check Key button    ──►  /api/verify?key&hwid  (valid? lock to device)
-Key OK              ──►  /api/script?key&hwid&place  (sends that game's script)
+Key OK              ──►  /api/scripts?key&hwid&place (game + script list for the picker)
+Player picks one    ──►  /api/script?key&hwid&game&script  (sends that script)
 ```
