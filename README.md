@@ -9,6 +9,7 @@ A script hub website with a key system for Delta and other Roblox executors.
 - **Device lock**: a key locks to the first device that uses it, so people can't share keys.
 - **Protected scripts**: your real scripts are only sent to players with a valid key. Each game can have its own script.
 - **Admin panel** (`/admin`): make premium or lifetime keys, delete keys, and reset device locks.
+- **Discord bot**: type `/setup` once and it builds your whole server (channels, roles, messages) plus a ticket system that pings your moderators.
 
 ## 1. Customize it
 
@@ -85,6 +86,46 @@ hashes are rejected, and the player is told to do the checkpoint again.
 If players keep getting "couldn't check your checkpoint", look at your server logs.
 `Token rejected` means `LINKVERTISE_TOKEN` is wrong.
 
+## Discord server + ticket bot
+
+The bot runs inside the website, so it's online whenever your site is.
+
+**1. Make an empty server.** In Discord: **+ → Create My Own → For a club or community**.
+(Optional: **Server Settings → Enable Community** so #announcements becomes a real announcement channel.)
+
+**2. Make the bot.**
+1. Go to https://discord.com/developers/applications → **New Application** → name it after your hub.
+2. **Bot** tab → **Reset Token** → copy it. Treat it like a password.
+3. **Installation** tab → under **Guild Install**, add scopes `bot` and `applications.commands`, and the permission `Administrator`.
+   Open the **Install Link**, pick your server, and click **Authorize**.
+
+**3. Give the token to your website.** On Render: **Environment → Add variable**, name `DISCORD_TOKEN`, value = the token.
+Save. The site restarts and the log should say `Discord bot online as ...`.
+
+**4. Build the server.** In any channel of your server, type `/setup` (add `website:https://your-site.onrender.com` the first time if it asks).
+The bot creates everything below and posts a message in each channel:
+
+| Category | Channels |
+|---|---|
+| ✦ START HERE | 👋┃welcome, 📜┃rules, 📣┃announcements, 🆕┃updates (read-only) |
+| ✦ SCRIPT | 📥┃get-script, 🔑┃get-key, 🎮┃games (read-only) |
+| ✦ COMMUNITY | 💬┃general, 📸┃media, 💡┃suggestions |
+| ✦ SUPPORT | 🙋┃help, 🐛┃bug-reports, 🎫┃tickets |
+| ✦ STAFF | 🔒┃staff-chat, 📁┃ticket-logs (staff only) |
+
+**5. Pick your mods.** Give helpers the **Moderator** role. They can see tickets and get pinged for new ones.
+
+**Tickets:** in 🎫┃tickets, players tap **Get Help**, **Report a Bug** or **Something Else**. A private channel opens
+for that player and the staff, and the Moderator role gets pinged. **Close Ticket** deletes it and saves a transcript in 📁┃ticket-logs.
+One open ticket per player.
+
+**Changing it:** edit names and messages in `src/discord/layout.js`, push, then run `/setup` again. It reuses existing channels
+and updates its own messages instead of making duplicates. Run it again after changing `games` in `config.js` to refresh 🎮┃games.
+
+### Keep it awake (important on Render's free plan)
+Free Render servers sleep after 15 minutes with no visitors, which turns the bot off and makes the script slow to load.
+Make a free monitor on https://uptimerobot.com that visits `https://your-site.onrender.com/health` every 5 minutes.
+
 ## Settings you can set on the server
 
 | Variable | Default | Meaning |
@@ -94,6 +135,7 @@ If players keep getting "couldn't check your checkpoint", look at your server lo
 | `BASE_URL` | auto | Your site's address, if auto-detect gets it wrong |
 | `DATA_DIR` | `./data` | Where keys are saved |
 | `LINKVERTISE_TOKEN` | *(none: check off)* | Your Linkvertise Anti Bypassing token |
+| `DISCORD_TOKEN` | *(none: bot off)* | Your Discord bot token |
 
 ## How it works
 

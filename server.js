@@ -297,6 +297,9 @@ app.post("/admin/keys/reset", requireAdmin, (req, res) => {
 
 // ---------------------------------------------------------------- misc
 
+// For an uptime pinger (keeps the free server and the Discord bot awake).
+app.get("/health", (req, res) => res.type("text/plain").send("ok"));
+
 app.use((req, res) => res.status(404).send(views.notFound()));
 
 const server = app.listen(PORT, () => {
@@ -306,6 +309,8 @@ const server = app.listen(PORT, () => {
   if (linkvertise.enabled()) console.log("Linkvertise anti-bypass: ON");
   else if (adLinks) console.log("WARNING: ad links are set but LINKVERTISE_TOKEN is not, so bypassers can skip them.");
 });
+
+if (process.env.DISCORD_TOKEN) require("./src/discord/bot").start(process.env.DISCORD_TOKEN.trim());
 
 for (const sig of ["SIGINT", "SIGTERM"]) {
   process.on(sig, () => {
