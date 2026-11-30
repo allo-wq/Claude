@@ -5,6 +5,7 @@ const crypto = require("crypto");
 const config = require("./config");
 const keys = require("./src/keys");
 const views = require("./src/views");
+const linkvertise = require("./src/linkvertise");
 
 const PORT = Number(process.env.PORT) || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
@@ -91,6 +92,8 @@ setInterval(() => {
   for (const [sid, s] of sessions) if (s.seenAt < cutoff) sessions.delete(sid);
 }, 10 * 60_000).unref();
 
+const needsLinkvertiseCheck = (cp) => Boolean(cp.url) && cp.antiBypass !== false && linkvertise.enabled();
+
 // ---------------------------------------------------------------- pages
 
 app.get("/", (req, res) => {
@@ -117,13 +120,19 @@ app.get("/getkey/go", (req, res) => {
 });
 
 // Where the ad link (or the wait page) sends the user after finishing a checkpoint.
-app.get("/getkey/next", (req, res) => {
+// With Linkvertise anti-bypass on, Linkvertise adds ?hash=... here and we confirm it with them.
+app.get("/getkey/next", async (req, res) => {
   const s = getSession(req, res);
   if (keys.findBySid(s.sid)) return res.redirect("/getkey");
-  if (!s.clickedAt) return res.redirect("/getkey?error=start");
+  const cp = config.checkpoints[s.step];
+  if (!cp || !s.clickedAt) return res.redirect("/getkey?error=start");
   const elapsed = (Date.now() - s.clickedAt) / 1000;
-  s.clickedAt = 0;
+  s.clickedAt = 0; // one try per Continue click
   if (elapsed < config.checkpointMinSeconds) return res.redirect("/getkey?error=fast");
+  if (needsLinkvertiseCheck(cp)) {
+    const result = await linkvertise.verifyHash(req.query.hash);
+    if (result !== "ok") return res.redirect(`/getkey?error=${result === "error" ? "lvdown" : "bypass"}`);
+  }
   s.step++;
   if (s.step >= config.checkpoints.length) {
     keys.create({ sid: s.sid });
@@ -253,6 +262,9 @@ app.use((req, res) => res.status(404).send(views.notFound()));
 const server = app.listen(PORT, () => {
   console.log(`${config.siteName} running on http://localhost:${PORT}`);
   if (!ADMIN_PASSWORD) console.log("Admin panel disabled. Set ADMIN_PASSWORD to turn it on.");
+  const adLinks = config.checkpoints.filter((c) => c.url).length;
+  if (linkvertise.enabled()) console.log("Linkvertise anti-bypass: ON");
+  else if (adLinks) console.log("WARNING: ad links are set but LINKVERTISE_TOKEN is not, so bypassers can skip them.");
 });
 
 for (const sig of ["SIGINT", "SIGTERM"]) {

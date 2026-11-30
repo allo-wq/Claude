@@ -23,8 +23,12 @@ module.exports = {
 
   // Checkpoints users go through before they get a key.
   //  - Leave `url` empty for a simple wait timer (works out of the box).
-  //  - To earn money, paste an ad link (Linkvertise, Lootlabs, Work.ink, ...) in `url`
-  //    and set that ad link's DESTINATION to:  https://YOUR-SITE/getkey/next
+  //  - To earn money, paste a Linkvertise link in `url`. In Linkvertise, set that
+  //    link's TARGET URL to:  https://YOUR-SITE/getkey/next
+  //  - Anti-bypass: turn on "Anti Bypassing" in Linkvertise and put the token it
+  //    gives you in the LINKVERTISE_TOKEN setting on your server (NOT in this file).
+  //    Then every checkpoint with a `url` is checked with Linkvertise, so bypassers
+  //    get sent back. Add `antiBypass: false` to a checkpoint that isn't Linkvertise.
   //  - Add or remove entries to change how many checkpoints there are.
   //    Use an empty list [] to hand out keys instantly.
   checkpoints: [

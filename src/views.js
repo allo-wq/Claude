@@ -165,6 +165,8 @@ function progress(current) {
 const ERRORS = {
   start: "Start the checkpoint from this page by tapping Continue.",
   fast: "That checkpoint wasn't completed. Please try again.",
+  bypass: "We couldn't confirm you finished the Linkvertise checkpoint. Please do it again without a bypasser.",
+  lvdown: "We couldn't check your checkpoint with Linkvertise right now. Please try again in a minute.",
 };
 
 function checkpoint({ step, error }) {
@@ -177,6 +179,7 @@ ${progress(step)}
   <p class="muted">Finish ${total === 1 ? "the checkpoint" : "each checkpoint"} to get your free key. Keys last ${config.keyDurationHours} hours.</p>
   ${error && ERRORS[error] ? `<div class="alert" role="alert">${ERRORS[error]}</div>` : ""}
   <a class="btn btn-primary lg block" href="/getkey/go">Continue</a>
+  ${config.checkpoints[step] && config.checkpoints[step].url ? `<p class="small muted">You'll go to an ad page. Finish it and you'll come right back here.</p>` : ""}
   <p class="small muted">Having trouble? Ask in our <a href="${discord}" target="_blank" rel="noopener">Discord</a>.</p>
 </section>`;
   return layout({ title: "Get Key", body, narrow: true });

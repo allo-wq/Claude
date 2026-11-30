@@ -51,13 +51,24 @@ The loader script on your homepage uses your site's address automatically.
 - Render's free plan sleeps when nobody visits it, so the first load after a break can take up to about 50 seconds. A paid plan, or Railway, keeps it awake.
 - Keys are saved in `data/keys.json`. On free hosting this file can reset when the server restarts. That's fine for 24h free keys, but lifetime keys could be lost. To keep them, add a persistent disk and set `DATA_DIR` to its path.
 
-## Earning money from checkpoints (optional)
+## Linkvertise checkpoints with anti-bypass
 
-1. Make an ad link on Linkvertise, Lootlabs, Work.ink, etc.
-2. Set its destination to `https://YOUR-SITE/getkey/next`.
-3. Paste the ad link into a checkpoint's `url` in `config.js`.
+1. **Make your links.** In the Linkvertise dashboard, create one link per checkpoint.
+   Set each link's **target URL** to `https://YOUR-SITE/getkey/next`.
+2. **Turn on Anti Bypassing** in your Linkvertise settings and copy the token it gives you.
+   This applies to all of your Linkvertise links.
+3. **Add the token to your server.** On Render: **Environment → Add variable**,
+   name `LINKVERTISE_TOKEN`, value = the token. Don't put it in `config.js` or GitHub.
+4. **Add the links to the site.** Paste each Linkvertise link into a checkpoint's `url` in `config.js`.
+5. **Deploy.** Your server log should say `Linkvertise anti-bypass: ON`.
 
-Players who finish a checkpoint too quickly are sent back to do it again (`checkpointMinSeconds`).
+How it stops bypassers: when someone really finishes a Linkvertise link, Linkvertise adds a
+secret `?hash=` to the target URL. The server sends it back to Linkvertise to confirm it.
+Each hash works once and only for about 10 seconds. Bypass sites, fake hashes and reused
+hashes are rejected, and the player is told to do the checkpoint again.
+
+If players keep getting "couldn't check your checkpoint", look at your server logs.
+`Token rejected` means `LINKVERTISE_TOKEN` is wrong.
 
 ## Settings you can set on the server
 
@@ -67,12 +78,14 @@ Players who finish a checkpoint too quickly are sent back to do it again (`check
 | `PORT` | `3000` | Port to run on (hosts set this for you) |
 | `BASE_URL` | auto | Your site's address, if auto-detect gets it wrong |
 | `DATA_DIR` | `./data` | Where keys are saved |
+| `LINKVERTISE_TOKEN` | *(none: check off)* | Your Linkvertise Anti Bypassing token |
 
 ## How it works
 
 ```
 Player runs loader  ──►  /loader.lua           (key window)
 Get Key button      ──►  /getkey               (checkpoints → key)
+Linkvertise done    ──►  /getkey/next?hash=…   (hash confirmed with Linkvertise)
 Check Key button    ──►  /api/verify?key&hwid  (valid? lock to device)
 Key OK              ──►  /api/script?key&hwid&place  (sends that game's script)
 ```
