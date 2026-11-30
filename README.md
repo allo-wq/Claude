@@ -64,7 +64,7 @@ Open http://localhost:3000.
 The loader script on your homepage uses your site's address automatically.
 
 **Notes on free hosting**
-- Render's free plan sleeps when nobody visits it, so the first load after a break can take up to about 50 seconds. A paid plan, or Railway, keeps it awake.
+- Render's free plan sleeps when nobody visits it. The site visits itself every 10 minutes to stay awake (see "Keep it awake" below).
 - Keys are saved in `data/keys.json`. On free hosting this file can reset when the server restarts. That's fine for 24h free keys, but lifetime keys could be lost. To keep them, add a persistent disk and set `DATA_DIR` to its path.
 
 ## Linkvertise checkpoints with anti-bypass
@@ -122,9 +122,11 @@ One open ticket per player.
 **Changing it:** edit names and messages in `src/discord/layout.js`, push, then run `/setup` again. It reuses existing channels
 and updates its own messages instead of making duplicates. Run it again after changing `games` in `config.js` to refresh 🎮┃games.
 
-### Keep it awake (important on Render's free plan)
+### Keep it awake
 Free Render servers sleep after 15 minutes with no visitors, which turns the bot off and makes the script slow to load.
-Make a free monitor on https://uptimerobot.com that visits `https://your-site.onrender.com/health` every 5 minutes.
+The site keeps itself awake by visiting its own `/health` page every 10 minutes (Render tells it its own address).
+There's nothing to set up. If the bot still goes offline, add a free monitor on https://uptimerobot.com
+that visits `https://your-site.onrender.com/health` every 5 minutes.
 
 ## Settings you can set on the server
 
@@ -136,6 +138,7 @@ Make a free monitor on https://uptimerobot.com that visits `https://your-site.on
 | `DATA_DIR` | `./data` | Where keys are saved |
 | `LINKVERTISE_TOKEN` | *(none: check off)* | Your Linkvertise Anti Bypassing token |
 | `DISCORD_TOKEN` | *(none: bot off)* | Your Discord bot token |
+| `KEEP_AWAKE` | on | Set to `off` to stop the site visiting itself every 10 minutes |
 
 ## How it works
 

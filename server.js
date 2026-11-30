@@ -312,6 +312,20 @@ const server = app.listen(PORT, () => {
 
 if (process.env.DISCORD_TOKEN) require("./src/discord/bot").start(process.env.DISCORD_TOKEN.trim());
 
+// Free Render servers sleep after 15 minutes without visitors, which also turns the
+// Discord bot off. Visiting our own /health every 10 minutes keeps it awake.
+// Render sets RENDER_EXTERNAL_URL by itself. Set KEEP_AWAKE=off to stop it.
+const selfUrl = (process.env.RENDER_EXTERNAL_URL || process.env.BASE_URL || "").replace(/\/+$/, "");
+if (selfUrl && process.env.KEEP_AWAKE !== "off") {
+  const minutes = Number(process.env.KEEP_AWAKE_MINUTES) || 10;
+  setInterval(() => {
+    fetch(`${selfUrl}/health`, { signal: AbortSignal.timeout(15000) }).catch((err) =>
+      console.error(`[keep-awake] ${err.message}`)
+    );
+  }, minutes * 60_000).unref();
+  console.log(`Keep-awake: visiting ${selfUrl}/health every ${minutes} minutes`);
+}
+
 for (const sig of ["SIGINT", "SIGTERM"]) {
   process.on(sig, () => {
     keys.flush();
