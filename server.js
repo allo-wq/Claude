@@ -1,0 +1,264 @@
+const express = require("express");
+const path = require("path");
+const fs = require("fs");
+const crypto = require("crypto");
+const config = require("./config");
+const keys = require("./src/keys");
+const views = require("./src/views");
+
+const PORT = Number(process.env.PORT) || 3000;
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
+const SCRIPTS_DIR = path.join(__dirname, "scripts");
+const KEY_MS = config.keyDurationHours * 3600_000;
+
+const app = express();
+app.set("trust proxy", true);
+app.disable("x-powered-by");
+app.use(express.urlencoded({ extended: false, limit: "10kb" }));
+app.use(express.static(path.join(__dirname, "public"), { maxAge: "1h" }));
+app.use((req, res, next) => {
+  res.set("X-Content-Type-Options", "nosniff");
+  next();
+});
+
+// ---------------------------------------------------------------- helpers
+
+function parseCookies(req) {
+  const out = {};
+  for (const part of (req.headers.cookie || "").split(";")) {
+    const i = part.indexOf("=");
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+
+function setCookie(req, res, name, value, { maxAgeMs, sameSite = "Lax", path: p = "/" } = {}) {
+  let c = `${name}=${encodeURIComponent(value)}; Path=${p}; HttpOnly; SameSite=${sameSite}`;
+  if (maxAgeMs !== undefined) c += `; Max-Age=${Math.floor(maxAgeMs / 1000)}`;
+  if (req.secure) c += "; Secure";
+  res.append("Set-Cookie", c);
+}
+
+function baseUrl(req) {
+  return (process.env.BASE_URL || `${req.protocol}://${req.get("host")}`).replace(/\/+$/, "");
+}
+
+/** Quote a JS string as a Lua string literal. */
+function luaStr(s) {
+  return '"' + String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r/g, "\\r").replace(/\n/g, "\\n") + '"';
+}
+
+/** Lua code that just shows an error to the player. */
+function luaError(msg) {
+  return `pcall(function() game:GetService("StarterGui"):SetCore("SendNotification", {Title = ${luaStr(
+    config.siteName
+  )}, Text = ${luaStr(msg)}, Duration = 8}) end)\nwarn(${luaStr(`[${config.siteName}] ${msg}`)})\n`;
+}
+
+function rateLimit(max, windowMs, onLimit) {
+  const hits = new Map();
+  setInterval(() => hits.clear(), windowMs).unref();
+  return (req, res, next) => {
+    const n = (hits.get(req.ip) || 0) + 1;
+    hits.set(req.ip, n);
+    if (n > max) return onLimit(req, res);
+    next();
+  };
+}
+
+// ---------------------------------------------------------------- key sessions
+// Each browser gets a random session id cookie that tracks checkpoint progress.
+
+const sessions = new Map(); // sid -> { step, clickedAt, seenAt }
+
+function getSession(req, res) {
+  let sid = parseCookies(req).sid;
+  if (!sid || !/^[a-f0-9]{48}$/.test(sid)) {
+    sid = crypto.randomBytes(24).toString("hex");
+    setCookie(req, res, "sid", sid, { maxAgeMs: KEY_MS });
+  }
+  let s = sessions.get(sid);
+  if (!s) {
+    s = { sid, step: 0, clickedAt: 0 };
+    sessions.set(sid, s);
+  }
+  s.seenAt = Date.now();
+  return s;
+}
+
+setInterval(() => {
+  const cutoff = Date.now() - KEY_MS;
+  for (const [sid, s] of sessions) if (s.seenAt < cutoff) sessions.delete(sid);
+}, 10 * 60_000).unref();
+
+// ---------------------------------------------------------------- pages
+
+app.get("/", (req, res) => {
+  res.send(views.home({ base: baseUrl(req) }));
+});
+
+app.get("/getkey", (req, res) => {
+  const s = getSession(req, res);
+  let rec = keys.findBySid(s.sid);
+  const total = config.checkpoints.length;
+  if (!rec && total === 0) rec = keys.create({ sid: s.sid });
+  if (rec) return res.send(views.keyReady({ rec, base: baseUrl(req) }));
+  res.send(views.checkpoint({ step: Math.min(s.step, total - 1), error: req.query.error }));
+});
+
+// User pressed "Continue" on a checkpoint: start its timer, then send them to the ad link (or the wait page).
+app.get("/getkey/go", (req, res) => {
+  const s = getSession(req, res);
+  const cp = config.checkpoints[s.step];
+  if (keys.findBySid(s.sid) || !cp) return res.redirect("/getkey");
+  s.clickedAt = Date.now();
+  if (cp.url) return res.redirect(cp.url);
+  res.send(views.waiting({ step: s.step, seconds: config.checkpointMinSeconds }));
+});
+
+// Where the ad link (or the wait page) sends the user after finishing a checkpoint.
+app.get("/getkey/next", (req, res) => {
+  const s = getSession(req, res);
+  if (keys.findBySid(s.sid)) return res.redirect("/getkey");
+  if (!s.clickedAt) return res.redirect("/getkey?error=start");
+  const elapsed = (Date.now() - s.clickedAt) / 1000;
+  s.clickedAt = 0;
+  if (elapsed < config.checkpointMinSeconds) return res.redirect("/getkey?error=fast");
+  s.step++;
+  if (s.step >= config.checkpoints.length) {
+    keys.create({ sid: s.sid });
+    s.step = 0;
+  }
+  res.redirect("/getkey");
+});
+
+// ---------------------------------------------------------------- Roblox loader + API
+
+app.get(["/loader.lua", "/loader"], (req, res) => {
+  const src = fs
+    .readFileSync(path.join(SCRIPTS_DIR, "loader.lua"), "utf8")
+    .replace(/__BASE_URL__/g, () => luaStr(baseUrl(req)))
+    .replace(/__HUB_NAME__/g, () => luaStr(config.siteName))
+    .replace(/__DISCORD__/g, () => luaStr(config.discordInvite))
+    .replace(/__KEY_FILE__/g, () => luaStr(config.keyFileName));
+  res.type("text/plain").set("Cache-Control", "no-store").send(src);
+});
+
+const apiLimit = rateLimit(60, 60_000, (req, res) =>
+  req.path === "/script"
+    ? res.type("text/plain").send(luaError("Too many requests. Wait a minute and try again."))
+    : res.json({ valid: false, message: "Too many requests. Wait a minute and try again." })
+);
+app.use("/api", apiLimit, (req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
+
+// Always answers 200 so every executor's HttpGet can read the message.
+app.get("/api/verify", (req, res) => {
+  res.json(keys.verify(req.query.key, req.query.hwid));
+});
+
+function pickGame(placeId) {
+  const id = Number(placeId);
+  const match = config.games.find((g) => [].concat(g.placeId ?? []).map(Number).includes(id));
+  return match || config.games.find((g) => g.universal);
+}
+
+// Returns the protected game script, but only for a valid key.
+app.get("/api/script", (req, res) => {
+  res.type("text/plain");
+  const result = keys.verify(req.query.key, req.query.hwid);
+  if (!result.valid) return res.send(luaError(result.message));
+  const gameInfo = pickGame(req.query.place);
+  if (!gameInfo) return res.send(luaError("This game isn't supported yet. Check our Discord!"));
+  let src;
+  try {
+    src = fs.readFileSync(path.join(SCRIPTS_DIR, "games", path.basename(gameInfo.file)), "utf8");
+  } catch {
+    return res.send(luaError(`Script file for ${gameInfo.name} is missing.`));
+  }
+  const header =
+    `local Hub = { Name = ${luaStr(config.siteName)}, Discord = ${luaStr(config.discordInvite)}, ` +
+    `Game = ${luaStr(gameInfo.name)}, ExpiresAt = ${result.expiresAt ? Math.floor(result.expiresAt / 1000) : "nil"} }\n`;
+  res.send(header + src);
+});
+
+// ---------------------------------------------------------------- admin panel
+
+const adminTokens = new Map(); // token -> expiresAt
+const ADMIN_MS = 12 * 3600_000;
+
+function isAdmin(req) {
+  const t = parseCookies(req).admin;
+  const exp = t && adminTokens.get(t);
+  return Boolean(exp && exp > Date.now());
+}
+
+function requireAdmin(req, res, next) {
+  if (!ADMIN_PASSWORD || !isAdmin(req)) return res.redirect("/admin");
+  next();
+}
+
+function passwordMatches(input) {
+  const a = crypto.createHash("sha256").update(String(input || "")).digest();
+  const b = crypto.createHash("sha256").update(ADMIN_PASSWORD).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+app.get("/admin", (req, res) => {
+  if (!ADMIN_PASSWORD) return res.send(views.adminDisabled());
+  if (!isAdmin(req)) return res.send(views.adminLogin({ error: req.query.error }));
+  res.send(views.adminDashboard({ list: keys.list(), created: req.query.created ? keys.get(req.query.created) : null }));
+});
+
+app.post(
+  "/admin/login",
+  rateLimit(10, 15 * 60_000, (req, res) => res.redirect("/admin?error=limit")),
+  (req, res) => {
+    if (!ADMIN_PASSWORD || !passwordMatches(req.body.password)) return res.redirect("/admin?error=wrong");
+    const token = crypto.randomBytes(32).toString("hex");
+    adminTokens.set(token, Date.now() + ADMIN_MS);
+    setCookie(req, res, "admin", token, { maxAgeMs: ADMIN_MS, sameSite: "Strict" });
+    res.redirect("/admin");
+  }
+);
+
+app.post("/admin/logout", (req, res) => {
+  adminTokens.delete(parseCookies(req).admin);
+  setCookie(req, res, "admin", "", { maxAgeMs: 0, sameSite: "Strict" });
+  res.redirect("/admin");
+});
+
+app.post("/admin/keys/create", requireAdmin, (req, res) => {
+  const hours = Math.max(0, Math.min(87600, Number(req.body.hours) || 0));
+  const rec = keys.create({ hours, type: hours === 0 ? "lifetime" : "premium", note: req.body.note || "" });
+  res.redirect("/admin?created=" + encodeURIComponent(rec.key));
+});
+
+app.post("/admin/keys/delete", requireAdmin, (req, res) => {
+  keys.remove(req.body.key);
+  res.redirect("/admin");
+});
+
+app.post("/admin/keys/reset", requireAdmin, (req, res) => {
+  keys.resetHwid(req.body.key);
+  res.redirect("/admin");
+});
+
+// ---------------------------------------------------------------- misc
+
+app.use((req, res) => res.status(404).send(views.notFound()));
+
+const server = app.listen(PORT, () => {
+  console.log(`${config.siteName} running on http://localhost:${PORT}`);
+  if (!ADMIN_PASSWORD) console.log("Admin panel disabled. Set ADMIN_PASSWORD to turn it on.");
+});
+
+for (const sig of ["SIGINT", "SIGTERM"]) {
+  process.on(sig, () => {
+    keys.flush();
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 2000).unref();
+  });
+}
