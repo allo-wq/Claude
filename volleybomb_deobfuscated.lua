@@ -1,5 +1,3 @@
--- Line 1 of the original file is plain (not obfuscated) and runs before the VM:
--- it POSTs your executor name to the author's server as an execution counter.
 pcall(function()
 	local r = (syn and syn.request) or request or http_request or (http and http.request) or (fluxus and fluxus.request)
 	if type(r) ~= "function" then return end
@@ -13,7 +11,6 @@ pcall(function()
 	})
 end)
 
--- ===================================================================== VM payload, lifted
 _G.SOLO_NOVIRTUAL = true
 local v4 = (function()
 	local Players2 = game:GetService("Players")
