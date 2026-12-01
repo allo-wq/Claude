@@ -11,7 +11,7 @@ module.exports = {
   tagline: "Fast, clean scripts for Delta and every major executor. Get a free key in under a minute.",
 
   // Your Discord invite link (make it "never expire" in Discord's invite settings).
-  discordInvite: "https://discord.gg/your-invite-here",
+  discordInvite: "https://discord.gg/mYNVZ5sg23",
 
   // ---------------- Key system ----------------
 
