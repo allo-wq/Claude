@@ -32,6 +32,17 @@ const APPLICATION_QUESTIONS = [
 // What each role can do.
 const MOD_PERMISSIONS = [P.ManageMessages, P.ModerateMembers, P.KickMembers, P.ManageThreads, P.ViewAuditLog];
 
+// Rank ladder, highest first. Owner/Co-Owner/Admin have full control (Administrator),
+// so they see every channel. Moderator is the safe rank for regular helpers.
+// `hoist` shows the rank as its own group in the member list.
+const STAFF_ROLES = [
+  { name: "Owner", color: 0xf5b301, permissions: [P.Administrator] },
+  { name: "Co-Owner", color: 0xec4899, permissions: [P.Administrator] },
+  { name: "Admin", color: 0xef4444, permissions: [P.Administrator] },
+  { name: MOD_ROLE, color: 0x8b5cf6, permissions: MOD_PERMISSIONS },
+];
+const OWNER_ROLE = STAFF_ROLES[0].name;
+
 // access: "readonly" = everyone reads, only staff post
 //         "public"   = everyone can talk
 //         "staff"    = only Moderators (and admins) can see it
@@ -336,6 +347,8 @@ module.exports = {
   LAYOUT,
   MOD_ROLE,
   MOD_PERMISSIONS,
+  STAFF_ROLES,
+  OWNER_ROLE,
   TICKET_CATEGORY,
   TICKET_LOGS,
   TICKET_TYPES,

@@ -119,6 +119,10 @@ The bot creates everything below and posts a message in each channel:
 for that player and the staff, and the Moderator role gets pinged. **Close Ticket** deletes it and saves a transcript in 📁┃ticket-logs.
 One open ticket per player.
 
+**Ranks:** `/setup` creates a rank ladder — **Owner → Co-Owner → Admin → Moderator** — each hoisted with its own color.
+Owner/Co-Owner/Admin have full control (Administrator); Moderator is the safe rank for regular helpers. The server owner
+is given the **Owner** rank automatically. Hand out a rank by tapping a member → **Roles** → the rank.
+
 **Staff applications:** in 📝┃apply, players tap **Apply for Staff** and fill in a 5-question form.
 It lands in 📥┃applications with **✅ Accept** and **❌ Deny** buttons (admins only). Accepting gives them the
 Moderator role, and the bot DMs them either way. One waiting application per player.

@@ -125,11 +125,30 @@ function ticketOwnerId(channel) {
 
 async function runSetup(guild, base, botId) {
   const report = { created: [] };
-  const modRole = await findOrCreateRole(
-    guild,
-    { name: L.MOD_ROLE, color: L.COLORS.purple, hoist: true, mentionable: true, permissions: L.MOD_PERMISSIONS },
-    report
-  );
+
+  // Create the rank ladder (Owner, Co-Owner, Admin, Moderator), highest first.
+  let modRole = null;
+  let ownerRole = null;
+  for (const r of L.STAFF_ROLES) {
+    const role = await findOrCreateRole(
+      guild,
+      { name: r.name, color: r.color, hoist: true, mentionable: true, permissions: r.permissions },
+      report
+    );
+    if (r.name === L.MOD_ROLE) modRole = role;
+    if (r.name === L.OWNER_ROLE) ownerRole = role;
+  }
+
+  // Give the server owner the Owner rank so they stand out, not look like a normal member.
+  try {
+    const owner = await guild.members.fetch(guild.ownerId);
+    if (ownerRole && owner && !hasRole(owner, ownerRole.id)) {
+      await owner.roles.add(ownerRole, "Server owner");
+      report.created.push("gave you the Owner rank");
+    }
+  } catch (err) {
+    console.error(`[discord] Couldn't assign the Owner rank automatically: ${err.message}`);
+  }
 
   const ch = {};
   for (const section of L.LAYOUT) {
@@ -180,8 +199,11 @@ async function onSetup(i) {
   const made = report.created.length ? `Created ${report.created.length} things.` : "Everything already existed, so I refreshed the messages.";
   await i.editReply(
     `✅ Done! ${made}\n\n` +
+      `**Ranks (highest to lowest):** Owner → Co-Owner → Admin → Moderator.\n` +
+      `You've been given **Owner**. Give **Co-Owner** / **Admin** to people you fully trust (they have full control), and **Moderator** to regular helpers.\n` +
+      `To hand out a rank: tap the person → **Roles** → pick the rank.\n\n` +
       `**Next:**\n` +
-      `• Give your helpers the ${modRole} role. They get pinged for tickets.\n` +
+      `• ${modRole} gets pinged for tickets and staff applications.\n` +
       `• Check out ${ch.welcome}, ${ch.tickets} and ${ch.apply}.\n` +
       `• Turn staff applications on or off with \`/applications open\` or \`/applications close\`.\n` +
       `• Change names or messages in \`src/discord/layout.js\`, then run /setup again.`
