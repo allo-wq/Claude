@@ -17,6 +17,17 @@ const config = require("../../config");
 const MOD_ROLE = "Moderator";
 const TICKET_CATEGORY = "🎫 OPEN TICKETS";
 const TICKET_LOGS = "📁┃ticket-logs";
+const APPLY_CHANNEL = "📝┃apply";
+const APPLICATIONS_CHANNEL = "📥┃applications";
+
+// Staff application form (Discord allows up to 5 questions, labels up to 45 characters).
+const APPLICATION_QUESTIONS = [
+  { id: "age", label: "How old are you?", style: "short", max: 3 },
+  { id: "timezone", label: "What's your timezone?", style: "short", max: 40, placeholder: "e.g. EST, GMT+3" },
+  { id: "hours", label: "How many hours a day can you help?", style: "short", max: 40 },
+  { id: "why", label: "Why do you want to be staff?", style: "paragraph", max: 1000 },
+  { id: "experience", label: "Any past staff experience?", style: "paragraph", max: 1000, optional: true, placeholder: "Other servers, games... Leave blank if none." },
+];
 
 // What each role can do.
 const MOD_PERMISSIONS = [P.ManageMessages, P.ModerateMembers, P.KickMembers, P.ManageThreads, P.ViewAuditLog];
@@ -33,6 +44,7 @@ const LAYOUT = [
       { key: "rules", name: "📜┃rules", topic: "Read these before you chat." },
       { key: "announcements", name: "📣┃announcements", topic: "Big news. Turn on notifications!", announcement: true },
       { key: "updates", name: "🆕┃updates", topic: "Every change to the hub and scripts." },
+      { key: "apply", name: APPLY_CHANNEL, topic: "Want to join the staff team? Apply here." },
     ],
   },
   {
@@ -68,6 +80,7 @@ const LAYOUT = [
     channels: [
       { key: "staffChat", name: "🔒┃staff-chat", topic: "Staff only." },
       { key: "ticketLogs", name: TICKET_LOGS, topic: "Closed tickets and their transcripts." },
+      { key: "applications", name: APPLICATIONS_CHANNEL, topic: "Staff applications to accept or deny." },
     ],
   },
 ];
@@ -112,11 +125,37 @@ const row = (...buttons) => new ActionRowBuilder().addComponents(...buttons);
 
 const STATUS_DOT = { working: "🟢", updating: "🟡", patched: "🔴" };
 
+/** The message in the apply channel. `open` turns the button on or off. */
+function applyPanel(open) {
+  return {
+    embeds: [
+      new EmbedBuilder()
+        .setColor(open ? COLORS.green : COLORS.red)
+        .setTitle("📝 Staff Applications")
+        .setDescription(
+          `Want to help run ${config.siteName}? Tap the button and fill in a short form.\n\n` +
+            `**Staff help by:**\n• Answering tickets\n• Keeping chat friendly and spam-free\n• Passing bug reports to the owner\n\n` +
+            (open ? "Status: 🟢 **Open**" : "Status: 🔴 **Closed**. Check back later!")
+        ),
+    ],
+    components: [
+      row(
+        new ButtonBuilder()
+          .setCustomId("app:apply")
+          .setLabel(open ? "Apply for Staff" : "Applications Closed")
+          .setEmoji("📝")
+          .setStyle(open ? ButtonStyle.Success : ButtonStyle.Secondary)
+          .setDisabled(!open)
+      ),
+    ],
+  };
+}
+
 /**
  * The message the bot posts in each channel.
  * @param {{ base: string, ch: Record<string, { id: string }> }} ctx
  */
-function messages({ base, ch }) {
+function messages({ base, ch, appsOpen = true }) {
   const site = config.siteName;
   const at = (key) => (ch[key] ? `<#${ch[key].id}>` : `#${key}`);
   const loader = `loadstring(game:HttpGet("${base}/loader.lua"))()`;
@@ -133,7 +172,8 @@ function messages({ base, ch }) {
               `> 📜 Read the rules in ${at("rules")}\n` +
               `> 📥 Grab the script in ${at("getScript")}\n` +
               `> 🔑 Get your free key in ${at("getKey")}\n` +
-              `> 🎫 Need staff? Open a ticket in ${at("tickets")}`
+              `> 🎫 Need staff? Open a ticket in ${at("tickets")}\n` +
+              `> 📝 Want to be staff? Apply in ${at("apply")}`
           )
           .setFooter({ text: `${site} • Not affiliated with Roblox` }),
       ],
@@ -267,6 +307,8 @@ function messages({ base, ch }) {
       ],
     },
 
+    apply: applyPanel(appsOpen),
+
     tickets: {
       embeds: [
         new EmbedBuilder()
@@ -290,4 +332,17 @@ function messages({ base, ch }) {
   };
 }
 
-module.exports = { LAYOUT, MOD_ROLE, MOD_PERMISSIONS, TICKET_CATEGORY, TICKET_LOGS, TICKET_TYPES, COLORS, messages };
+module.exports = {
+  LAYOUT,
+  MOD_ROLE,
+  MOD_PERMISSIONS,
+  TICKET_CATEGORY,
+  TICKET_LOGS,
+  TICKET_TYPES,
+  APPLY_CHANNEL,
+  APPLICATIONS_CHANNEL,
+  APPLICATION_QUESTIONS,
+  COLORS,
+  applyPanel,
+  messages,
+};

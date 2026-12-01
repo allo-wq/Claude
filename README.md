@@ -107,17 +107,23 @@ The bot creates everything below and posts a message in each channel:
 
 | Category | Channels |
 |---|---|
-| ✦ START HERE | 👋┃welcome, 📜┃rules, 📣┃announcements, 🆕┃updates (read-only) |
+| ✦ START HERE | 👋┃welcome, 📜┃rules, 📣┃announcements, 🆕┃updates, 📝┃apply (read-only) |
 | ✦ SCRIPT | 📥┃get-script, 🔑┃get-key, 🎮┃games (read-only) |
 | ✦ COMMUNITY | 💬┃general, 📸┃media, 💡┃suggestions |
 | ✦ SUPPORT | 🙋┃help, 🐛┃bug-reports, 🎫┃tickets |
-| ✦ STAFF | 🔒┃staff-chat, 📁┃ticket-logs (staff only) |
+| ✦ STAFF | 🔒┃staff-chat, 📁┃ticket-logs, 📥┃applications (staff only) |
 
 **5. Pick your mods.** Give helpers the **Moderator** role. They can see tickets and get pinged for new ones.
 
 **Tickets:** in 🎫┃tickets, players tap **Get Help**, **Report a Bug** or **Something Else**. A private channel opens
 for that player and the staff, and the Moderator role gets pinged. **Close Ticket** deletes it and saves a transcript in 📁┃ticket-logs.
 One open ticket per player.
+
+**Staff applications:** in 📝┃apply, players tap **Apply for Staff** and fill in a 5-question form.
+It lands in 📥┃applications with **✅ Accept** and **❌ Deny** buttons (admins only). Accepting gives them the
+Moderator role, and the bot DMs them either way. One waiting application per player.
+Type `/applications close` to turn the button off and `/applications open` to turn it back on.
+Change the questions in `APPLICATION_QUESTIONS` in `src/discord/layout.js`.
 
 **Changing it:** edit names and messages in `src/discord/layout.js`, push, then run `/setup` again. It reuses existing channels
 and updates its own messages instead of making duplicates. Run it again after changing `games` in `config.js` to refresh 🎮┃games.

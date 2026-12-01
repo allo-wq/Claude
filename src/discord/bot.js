@@ -12,10 +12,14 @@ const {
   EmbedBuilder,
   Events,
   GatewayIntentBits,
+  ModalBuilder,
   OverwriteType,
   PermissionFlagsBits: P,
   SlashCommandBuilder,
+  TextInputBuilder,
+  TextInputStyle,
 } = require("discord.js");
+const config = require("../../config");
 const L = require("./layout");
 
 const setupCommand = new SlashCommandBuilder()
@@ -24,6 +28,13 @@ const setupCommand = new SlashCommandBuilder()
   .addStringOption((o) =>
     o.setName("website").setDescription("Your website link, e.g. https://astra-hub.onrender.com").setRequired(false)
   )
+  .setDefaultMemberPermissions(P.Administrator);
+
+const applicationsCommand = new SlashCommandBuilder()
+  .setName("applications")
+  .setDescription("Open or close staff applications")
+  .addSubcommand((s) => s.setName("open").setDescription("Let people apply for staff"))
+  .addSubcommand((s) => s.setName("close").setDescription("Stop new staff applications"))
   .setDefaultMemberPermissions(P.Administrator);
 
 // ---------------------------------------------------------------- helpers
@@ -87,6 +98,24 @@ async function upsertMessage(channel, payload, botId) {
   else await channel.send(payload);
 }
 
+const findChannel = (guild, name) => guild.channels.cache.find((c) => c.name === name && !isCategory(c));
+
+async function findBotMessage(channel, botId) {
+  const recent = await channel.messages.fetch({ limit: 20 });
+  return recent.find((m) => m.author.id === botId) || null;
+}
+
+/** Applications are open unless the apply button is turned off. */
+function panelIsOpen(message) {
+  const button = message?.components?.[0]?.components?.[0];
+  return !(button && button.disabled);
+}
+
+function hasRole(member, roleId) {
+  const roles = member?.roles;
+  return Array.isArray(roles) ? roles.includes(roleId) : Boolean(roles?.cache?.has(roleId));
+}
+
 function ticketOwnerId(channel) {
   const m = /id:(\d+)/.exec(channel.topic || "");
   return m ? m[1] : null;
@@ -130,7 +159,8 @@ async function runSetup(guild, base, botId) {
     report
   );
 
-  const posts = L.messages({ base, ch });
+  const panel = ch.apply ? await findBotMessage(ch.apply, botId) : null;
+  const posts = L.messages({ base, ch, appsOpen: panel ? panelIsOpen(panel) : true });
   for (const [key, payload] of Object.entries(posts)) {
     if (ch[key]) await upsertMessage(ch[key], payload, botId);
   }
@@ -152,7 +182,8 @@ async function onSetup(i) {
     `✅ Done! ${made}\n\n` +
       `**Next:**\n` +
       `• Give your helpers the ${modRole} role. They get pinged for tickets.\n` +
-      `• Check out ${ch.welcome} and ${ch.tickets}.\n` +
+      `• Check out ${ch.welcome}, ${ch.tickets} and ${ch.apply}.\n` +
+      `• Turn staff applications on or off with \`/applications open\` or \`/applications close\`.\n` +
       `• Change names or messages in \`src/discord/layout.js\`, then run /setup again.`
   );
 }
@@ -273,11 +304,126 @@ async function closeTicket(i) {
   setTimeout(() => channel.delete("Ticket closed").catch((err) => console.error("[discord] Couldn't delete ticket:", err.message)), 5000);
 }
 
+// ---------------------------------------------------------------- staff applications
+
+async function onApplications(i) {
+  if (!i.memberPermissions?.has(P.Administrator)) {
+    return i.reply({ content: "Only admins can open or close applications.", ephemeral: true });
+  }
+  const open = i.options.getSubcommand() === "open";
+  await i.deferReply({ ephemeral: true });
+  const channel = findChannel(i.guild, L.APPLY_CHANNEL);
+  if (!channel) return i.editReply("There's no apply channel yet. Run /setup first.");
+  await upsertMessage(channel, L.applyPanel(open), i.client.user.id);
+  await i.editReply(
+    open
+      ? `🟢 Staff applications are **open**. People can apply in ${channel}.`
+      : `🔴 Staff applications are **closed**. The button in ${channel} is turned off.`
+  );
+}
+
+async function onApplyClick(i) {
+  const modRole = i.guild.roles.cache.find((r) => r.name === L.MOD_ROLE);
+  if (modRole && hasRole(i.member, modRole.id)) {
+    return i.reply({ content: "You're already on the staff team! 🎉", ephemeral: true });
+  }
+  const modal = new ModalBuilder().setCustomId("app:submit").setTitle(`Apply for ${config.siteName} Staff`.slice(0, 45));
+  modal.addComponents(
+    ...L.APPLICATION_QUESTIONS.map((q) => {
+      const input = new TextInputBuilder()
+        .setCustomId(q.id)
+        .setLabel(q.label)
+        .setStyle(q.style === "paragraph" ? TextInputStyle.Paragraph : TextInputStyle.Short)
+        .setRequired(!q.optional)
+        .setMaxLength(q.max || 400);
+      if (q.placeholder) input.setPlaceholder(q.placeholder);
+      return new ActionRowBuilder().addComponents(input);
+    })
+  );
+  await i.showModal(modal);
+}
+
+async function onApplySubmit(i) {
+  await i.deferReply({ ephemeral: true });
+  const botId = i.client.user.id;
+  const applyChannel = findChannel(i.guild, L.APPLY_CHANNEL);
+  const panel = applyChannel ? await findBotMessage(applyChannel, botId) : null;
+  if (panel && !panelIsOpen(panel)) return i.editReply("Sorry, applications just closed. Check back later!");
+
+  const reviewChannel = findChannel(i.guild, L.APPLICATIONS_CHANNEL);
+  if (!reviewChannel) return i.editReply("Applications aren't set up yet. Ask an admin to run /setup.");
+
+  const footer = `Applicant ID: ${i.user.id}`;
+  const recent = await reviewChannel.messages.fetch({ limit: 100 });
+  const waiting = recent.find((m) => m.author.id === botId && m.components.length && m.embeds[0]?.footer?.text === footer);
+  if (waiting) return i.editReply("You already have an application waiting. The staff will get back to you soon!");
+
+  const answers = L.APPLICATION_QUESTIONS.map((q) => ({
+    name: q.label,
+    value: (i.fields.getTextInputValue(q.id) || "").trim().slice(0, 1024) || "(no answer)",
+  }));
+  await reviewChannel.send({
+    embeds: [
+      new EmbedBuilder()
+        .setColor(L.COLORS.blue)
+        .setTitle(`📝 Staff application: ${i.user.username}`)
+        .setDescription(`From ${i.user}`)
+        .addFields(answers)
+        .setFooter({ text: footer })
+        .setTimestamp(),
+    ],
+    components: [
+      new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId(`app:accept:${i.user.id}`).setLabel("Accept").setEmoji("✅").setStyle(ButtonStyle.Success),
+        new ButtonBuilder().setCustomId(`app:deny:${i.user.id}`).setLabel("Deny").setEmoji("❌").setStyle(ButtonStyle.Danger)
+      ),
+    ],
+    allowedMentions: { parse: [] },
+  });
+  await i.editReply("✅ Application sent! You'll get a DM when the staff decide.");
+}
+
+async function onDecision(i, accepted, userId) {
+  if (!i.memberPermissions?.has(P.ManageRoles)) {
+    return i.reply({ content: "Only admins can accept or deny applications.", ephemeral: true });
+  }
+  await i.deferUpdate();
+  const guild = i.guild;
+  const notes = [];
+  const member = await guild.members.fetch(userId).catch(() => null);
+  if (!member) notes.push("They're not in the server anymore.");
+
+  if (accepted && member) {
+    const modRole = guild.roles.cache.find((r) => r.name === L.MOD_ROLE);
+    if (!modRole) notes.push("There's no Moderator role. Run /setup.");
+    else {
+      await member.roles
+        .add(modRole, `Staff application accepted by ${i.user.username}`)
+        .then(() => notes.push(`Gave them ${modRole}.`))
+        .catch(() => notes.push("Couldn't give the role. In Server Settings → Roles, drag the bot's role above Moderator."));
+    }
+  }
+  if (member) {
+    const dm = accepted
+      ? `🎉 Your staff application for **${guild.name}** was accepted! Welcome to the team.`
+      : `Thanks for applying to **${guild.name}**. Your staff application wasn't accepted this time, but you can apply again later.`;
+    await member
+      .send(dm)
+      .then(() => notes.push("They got a DM."))
+      .catch(() => notes.push("Couldn't DM them (their DMs are closed)."));
+  }
+
+  const embed = EmbedBuilder.from(i.message.embeds[0])
+    .setColor(accepted ? L.COLORS.green : L.COLORS.red)
+    .addFields({ name: accepted ? "✅ Accepted" : "❌ Denied", value: `By ${i.user}\n${notes.join("\n")}`.slice(0, 1024) });
+  await i.editReply({ embeds: [embed], components: [] });
+}
+
 // ---------------------------------------------------------------- startup
 
 async function registerCommands(guild) {
   try {
-    await guild.commands.set([setupCommand.toJSON()]);
+    await guild.commands.set([setupCommand.toJSON(), applicationsCommand.toJSON()]);
   } catch (err) {
     console.error(`[discord] Couldn't add /setup in "${guild.name}". Re-invite the bot with the applications.commands scope. (${err.message})`);
   }
@@ -286,6 +432,13 @@ async function registerCommands(guild) {
 async function handleInteraction(i) {
   try {
     if (i.isChatInputCommand() && i.commandName === "setup") return await onSetup(i);
+    if (i.isChatInputCommand() && i.commandName === "applications") return await onApplications(i);
+    if (i.isModalSubmit() && i.customId === "app:submit") return await onApplySubmit(i);
+    if (i.isButton() && i.customId.startsWith("app:")) {
+      const [, action, userId] = i.customId.split(":");
+      if (action === "apply") return await onApplyClick(i);
+      if (action === "accept" || action === "deny") return await onDecision(i, action === "accept", userId);
+    }
     if (i.isButton() && i.customId.startsWith("ticket:")) {
       const [, action, arg] = i.customId.split(":");
       if (action === "open") return await openTicket(i, arg);
@@ -335,4 +488,4 @@ function start(rawToken) {
   return client;
 }
 
-module.exports = { start, cleanToken, runSetup, handleInteraction, setupCommand };
+module.exports = { start, cleanToken, runSetup, handleInteraction, setupCommand, applicationsCommand };
