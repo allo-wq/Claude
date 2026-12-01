@@ -32,8 +32,7 @@ module.exports = {
   //  - Add or remove entries to change how many checkpoints there are.
   //    Use an empty list [] to hand out keys instantly.
   checkpoints: [
-    { name: "Checkpoint 1", url: "" },
-    { name: "Checkpoint 2", url: "" },
+    { name: "Checkpoint 1", url: "https://link-center.net/11054468/ZcTQ8lSmrFVM" },
   ],
 
   // Minimum seconds a checkpoint must take (stops people skipping them).
