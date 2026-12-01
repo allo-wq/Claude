@@ -102,7 +102,7 @@ function verify(key, hwid) {
   if (!rec.hwid) rec.hwid = hwid;
   rec.lastUsedAt = Date.now();
   save();
-  return { valid: true, message: "Key is valid.", type: rec.type, expiresAt: rec.expiresAt };
+  return { valid: true, message: "Key is valid.", type: rec.type, expiresAt: rec.expiresAt, key: rec.key };
 }
 
 function remove(key) {

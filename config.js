@@ -39,6 +39,10 @@ module.exports = {
   // Minimum seconds a checkpoint must take (stops people skipping them).
   checkpointMinSeconds: 10,
 
+  // Scramble (obfuscate) the Lua before sending it, so people can't easily
+  // read or steal your scripts. Set to false only while testing.
+  obfuscate: true,
+
   // File the loader saves the key to on the player's device,
   // so they don't need to paste it again until it expires.
   keyFileName: "AstraHub_Key.txt",

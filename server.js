@@ -5,6 +5,19 @@ const crypto = require("crypto");
 const config = require("./config");
 const keys = require("./src/keys");
 const views = require("./src/views");
+const { obfuscate } = require("./src/obfuscate");
+
+// Scramble served Lua unless config turns it off. Never crash a response over it.
+const SCRAMBLE = config.obfuscate !== false;
+function protect(lua, watermark) {
+  if (!SCRAMBLE) return lua;
+  try {
+    return obfuscate(lua, { watermark });
+  } catch (err) {
+    console.error(`[obfuscate] ${err.message}`);
+    return lua;
+  }
+}
 const linkvertise = require("./src/linkvertise");
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -150,7 +163,7 @@ app.get(["/loader.lua", "/loader"], (req, res) => {
     .replace(/__HUB_NAME__/g, () => luaStr(config.siteName))
     .replace(/__DISCORD__/g, () => luaStr(config.discordInvite))
     .replace(/__KEY_FILE__/g, () => luaStr(config.keyFileName));
-  res.type("text/plain").set("Cache-Control", "no-store").send(src);
+  res.type("text/plain").set("Cache-Control", "no-store").send(protect(src));
 });
 
 const apiLimit = rateLimit(60, 60_000, (req, res) =>
@@ -230,7 +243,9 @@ app.get("/api/script", (req, res) => {
     `local Hub = { Name = ${luaStr(config.siteName)}, Discord = ${luaStr(config.discordInvite)}, ` +
     `Game = ${luaStr(g.name)}, Script = ${luaStr(script.name)}, ` +
     `ExpiresAt = ${result.expiresAt ? Math.floor(result.expiresAt / 1000) : "nil"} }\n`;
-  res.send(header + src);
+  // Watermark the delivered script with the key, so a leaked dump points to the leaker.
+  const stamp = `${config.siteName} | key ${result.key || req.query.key} | ${new Date().toISOString().slice(0, 10)}`;
+  res.send(protect(header + src, stamp));
 });
 
 // ---------------------------------------------------------------- admin panel

@@ -134,6 +134,18 @@ The site keeps itself awake by visiting its own `/health` page every 10 minutes 
 There's nothing to set up. If the bot still goes offline, add a free monitor on https://uptimerobot.com
 that visits `https://your-site.onrender.com/health` every 5 minutes.
 
+## Protecting your script code
+
+Three things keep people from stealing your scripts:
+
+1. **Keys gate the code.** The real scripts are only sent to someone with a valid key, and keys lock to one device.
+2. **Scrambling (obfuscation).** Everything the website serves (the loader and your scripts) is scrambled before it's sent, so opening a URL or dumping the response shows an unreadable blob. It's on by default; set `obfuscate: false` in `config.js` only while testing.
+3. **Watermark.** Each script the server sends secretly carries the key that requested it. If a script ever leaks in plain text, you can read the key off it and delete that key in `/admin`.
+
+**Honest limit:** anyone who can *run* your script in an executor can also *capture* it with a dumper. No key system fully stops this, not even the big paid ones. The point is to stop casual theft and to catch whoever leaks. The watermark is your evidence.
+
+**Close the biggest hole: make your GitHub private.** While the repo is public, anyone can read your scripts on github.com with no key at all. Making it private fixes that. On github.com → your repo → **Settings** → **Danger Zone** → **Change visibility** → **Make private**. After that, Render needs to connect through your GitHub account (not the public URL), so do this once you can log into GitHub.
+
 ## Settings you can set on the server
 
 | Variable | Default | Meaning |
