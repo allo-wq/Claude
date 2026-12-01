@@ -310,7 +310,7 @@ const server = app.listen(PORT, () => {
   else if (adLinks) console.log("WARNING: ad links are set but LINKVERTISE_TOKEN is not, so bypassers can skip them.");
 });
 
-if (process.env.DISCORD_TOKEN) require("./src/discord/bot").start(process.env.DISCORD_TOKEN.trim());
+if (process.env.DISCORD_TOKEN) require("./src/discord/bot").start(process.env.DISCORD_TOKEN);
 
 // Free Render servers sleep after 15 minutes without visitors, which also turns the
 // Discord bot off. Visiting our own /health every 10 minutes keeps it awake.

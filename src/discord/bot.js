@@ -300,7 +300,29 @@ async function handleInteraction(i) {
   }
 }
 
-function start(token) {
+/**
+ * Phones often paste tokens with invisible characters, spaces or line breaks,
+ * which makes Discord reject the login ("invalid Authorization header").
+ * Bot tokens only use letters, numbers, "." "_" and "-", so keep just those.
+ */
+function cleanToken(raw) {
+  let token = String(raw || "");
+  if (token.includes("=")) token = token.slice(token.lastIndexOf("=") + 1); // pasted "DISCORD_TOKEN=..."
+  token = token.trim().replace(/^(bot|bearer)\s+/i, "");
+  const cleaned = token.replace(/[^A-Za-z0-9._-]/g, "");
+  const removed = token.length - cleaned.length;
+  if (removed > 0) console.log(`[discord] Removed ${removed} hidden or extra character(s) from DISCORD_TOKEN.`);
+  if (!/^[\w-]{20,}\.[\w-]{4,}\.[\w-]{20,}$/.test(cleaned)) {
+    console.error(
+      "[discord] DISCORD_TOKEN doesn't look like a bot token. On the Discord developer site open Bot, tap Reset Token, " +
+        "then Copy. (The Client Secret, Application ID and Public Key are different things.)"
+    );
+  }
+  return cleaned;
+}
+
+function start(rawToken) {
+  const token = cleanToken(rawToken);
   const client = new Client({ intents: [GatewayIntentBits.Guilds] });
   client.once(Events.ClientReady, async (c) => {
     console.log(`Discord bot online as ${c.user.tag} in ${c.guilds.cache.size} server(s)`);
@@ -313,4 +335,4 @@ function start(token) {
   return client;
 }
 
-module.exports = { start, runSetup, handleInteraction, setupCommand };
+module.exports = { start, cleanToken, runSetup, handleInteraction, setupCommand };
