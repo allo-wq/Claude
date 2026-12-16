@@ -14,7 +14,7 @@ HOW TO USE
   2. Go to the "Scripting" workspace, click Open, pick this file, press Run Script.
      (The script clears the current scene first - run it in a new/empty file.)
   3. Press Space to preview, or Render > Render Animation (Ctrl+F12) to export.
-      The MP4 (with sound) is written to an "in_this_town" folder: next to your .blend if it is
+     The MP4 (with sound) is written to an "in_this_town" folder: next to your .blend if it is
      saved, otherwise in Documents (on iPhone/iPad: the Blender app's Documents folder, usually
      visible in the Files app under Blender). The exact path is printed in the console.
 
