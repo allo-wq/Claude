@@ -229,3 +229,16 @@ local Targets = require(Modules:WaitForChild("Gameplay"):WaitForChild("Targets")
 - Lighting ClockTime cycle (dusk-heavy: 20 min cycle staying mostly between 17 and 6).
 - `Destructible` props: `DamageProp(part, amount, player)`, break into debris, respawn after 60 s.
 - `NeonFlicker` tagged parts: no server loop (client flickers).
+
+## World notes (from the zone build scripts in world/)
+- Zone resolution: ZoneVolume boxes overlap (fracture_ring sits inside the ashen_wastes box,
+  helix_labs is under neon_city). When a point is inside several ZoneVolume markers, the one with
+  the SMALLEST volume wins.
+- PvPZone markers may carry a `Radius` attribute: then a point counts as inside only when it is
+  inside the box AND within Radius (flat distance) of the box centre.
+- LabEntrance markers carry `Exit` (Vector3): teleport the touching player to `Exit`
+  (surface "Down" → lab hub floor, lab "Up" → surface). Per-player 3 s debounce.
+- ResourceNode parts are visible meshes of parts (CanQuery = true) with attrs `Material`, `Zone`.
+- Shelter boxes exist in Haven, Whisperwood shrines, Ashen freighter wrecks, the Helix reactor
+  rooms and Rift Crater bunkers.
+- Destructible props carry `Health` and `Debris` attributes.
