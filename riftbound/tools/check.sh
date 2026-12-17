@@ -4,7 +4,7 @@
 #        tools/check.sh src/server (one folder)
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BIN="${LUAU_BIN:-/tmp/claude-0/s/385628589983/scratchpad/luau}"
+BIN="${LUAU_BIN:-/tmp/claude-0/s/593245723663/scratchpad/luau}"
 cd "$ROOT"
 "$BIN/rojo" sourcemap default.project.json -o sourcemap.json >/dev/null || { echo "rojo sourcemap failed"; exit 2; }
 TARGET="${1:-src}"
@@ -18,8 +18,8 @@ status=${PIPESTATUS[0]}
 # Also make sure every file compiles (syntax).
 fail=0
 while IFS= read -r f; do
-  if ! "$BIN/luau-compile" --text "$f" >/dev/null 2>/tmp/luau_compile_err; then
-    echo "SYNTAX: $f"; cat /tmp/luau_compile_err; fail=1
+  if ! "$BIN/luau-compile" --text "$f" >/dev/null 2>"${TMPDIR:-/tmp}/luau_compile_err_$$"; then
+    echo "SYNTAX: $f"; cat "${TMPDIR:-/tmp}/luau_compile_err_$$"; fail=1
   fi
 done < <(find "$TARGET" -name '*.luau' -o -name '*.lua' | sort)
 if [ $status -eq 0 ] && [ $fail -eq 0 ]; then echo "CHECK OK"; else echo "CHECK FAILED"; exit 1; fi
