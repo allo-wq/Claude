@@ -65,6 +65,7 @@ Net.Events = {
 	"TransformAction",
 	"PvPToggle",
 	"Interact",
+	"Sprint",
 }
 
 Net.Functions = {

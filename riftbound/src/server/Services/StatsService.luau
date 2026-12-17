@@ -30,6 +30,7 @@ local Shared = ReplicatedStorage:WaitForChild("Riftbound")
 local Config = Shared:WaitForChild("Config")
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Balance = require(Config:WaitForChild("Balance"))
+local Net = require(Shared:WaitForChild("Net"))
 
 local TICK = 0.1
 
@@ -52,6 +53,7 @@ type Resource = {
 local cache: { [Player]: any } = {}
 local resources: { [Player]: Resource } = {}
 local speedMults: { [Player]: { [string]: number } } = {}
+local sprinting: { [Player]: boolean? } = {}
 
 function StatsService:Init(registry)
 	self.Registry = registry
@@ -265,12 +267,34 @@ function StatsService:SetSpeedMultiplier(player: Player, key: string, mult: numb
 	self:_applySpeed(player)
 end
 
+-- Sprint: client sends Sprint(true/false); server applies the speed multiplier and drains stamina while moving.
+function StatsService:_setSprint(player: Player, on: boolean)
+	if on then
+		local r = resources[player]
+		if not r or r.Exhausted or r.Stamina <= 0 then
+			on = false
+		end
+	end
+	if (sprinting[player] or false) == on then
+		return
+	end
+	sprinting[player] = if on then true else nil
+	self:SetSpeedMultiplier(player, "Sprint", if on then Balance.Player.SprintSpeedMultiplier else nil)
+	player:SetAttribute("Sprinting", on)
+end
+
+function StatsService:IsSprinting(player: Player): boolean
+	return sprinting[player] == true
+end
+
 function StatsService:MarkCombat(player: Player)
 	getResource(player).CombatAt = os.clock()
 end
 
 function StatsService:_onCharacter(player: Player, char: Model)
 	speedMults[player] = nil
+	sprinting[player] = nil
+	player:SetAttribute("Sprinting", false)
 	local hum = char:WaitForChild("Humanoid", 10)
 	if not hum or not hum:IsA("Humanoid") or char.Parent == nil then
 		return
@@ -317,6 +341,21 @@ function StatsService:_tick(dt: number)
 			local stats = cache[player]
 			local r = resources[player]
 			if stats and r then
+				if sprinting[player] then
+					local moving = hum.MoveDirection.Magnitude > 0.1
+					if moving then
+						if r.Exhausted or r.Stamina <= 0 then
+							self:_setSprint(player, false)
+						else
+							r.Stamina = math.max(0, r.Stamina - Balance.Player.SprintStaminaPerSecond * dt)
+							r.StaminaSpentAt = now
+							if r.Stamina <= 0 then
+								r.Exhausted = true
+								self:_setSprint(player, false)
+							end
+						end
+					end
+				end
 				if r.Stamina < stats.MaxStamina and now - r.StaminaSpentAt >= Balance.Stamina.RegenDelay then
 					r.Stamina = math.min(stats.MaxStamina, r.Stamina + stats.StaminaRegen * dt)
 					if r.Exhausted and r.Stamina >= math.min(Balance.Stamina.ExhaustedRecover, stats.MaxStamina) then
@@ -360,7 +399,12 @@ function StatsService:Start()
 		cache[player] = nil
 		resources[player] = nil
 		speedMults[player] = nil
+		sprinting[player] = nil
 	end)
+
+	Net.OnServer("Sprint", function(player, on)
+		self:_setSprint(player, on == true)
+	end, { Net.V.Boolean() })
 
 	local DataService = self.Registry.DataService
 	if DataService then

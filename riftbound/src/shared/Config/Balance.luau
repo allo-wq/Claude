@@ -296,6 +296,7 @@ Balance.RateLimits = {
 	RebirthAction = 0.5,
 	TransformAction = 1,
 	PvPToggle = 1,
+	Sprint = 4,
 	GetSnapshot = 1,
 	GetLeaderboard = 1,
 	Default = 5,

@@ -242,3 +242,6 @@ local Targets = require(Modules:WaitForChild("Gameplay"):WaitForChild("Targets")
 - Shelter boxes exist in Haven, Whisperwood shrines, Ashen freighter wrecks, the Helix reactor
   rooms and Rift Crater bunkers.
 - Destructible props carry `Health` and `Debris` attributes.
+
+## Sprint
+- Remote `Sprint` (C->S, boolean, rate Balance.RateLimits.Sprint). StatsService:_setSprint applies speed multiplier key "Sprint", drains stamina while MoveDirection > 0.1, ends on exhaustion/respawn. `StatsService:IsSprinting(player)`; Player attribute `Sprinting`.
