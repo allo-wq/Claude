@@ -1,0 +1,20 @@
+{
+  "name": "Riftbound",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Riftbound": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "RiftboundServer": { "$path": "src/server" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "RiftboundClient": { "$path": "src/client" }
+      }
+    },
+    "ReplicatedFirst": {
+      "RiftboundFirst": { "$path": "src/first" }
+    }
+  }
+}
