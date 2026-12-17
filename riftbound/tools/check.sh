@@ -11,9 +11,9 @@ TARGET="${1:-src}"
 "$BIN/luau-lsp" analyze \
   --sourcemap=sourcemap.json \
   --definitions="$BIN/globalTypes.d.luau" \
-  --base-luaurc=/dev/null \
+  --base-luaurc=.luaurc \
   --flag:LuauSolverV2=false \
-  "$TARGET" 2>&1 | grep -v '^$'
+  "$TARGET" 2>&1 | grep -v -e '^$' -e '^\[INFO\]' -e 'didChangeWatchedFiles'
 status=${PIPESTATUS[0]}
 # Also make sure every file compiles (syntax).
 fail=0
