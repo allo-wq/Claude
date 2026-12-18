@@ -28,7 +28,7 @@
 	Taunt: the nearest Decoy model whose distance is within its `TauntRadius` attribute is always
 	targeted first. Leash: beyond LeashRange from home the enemy returns home, healing to full.
 	Status attributes (set by CombatService): Stunned / Frozen (no move, no act, pending windups are
-	cancelled), Rooted (no move), Slow (WalkSpeed x (1 - Slow)), Weakened (damage x (1 - Weakened)).
+	cancelled), Rooted (no move), Slow (WalkSpeed x (1 - Slow)), Weakened (applied by CombatService to the damage this enemy deals).
 	Global modifiers from events multiply damage / speed. Attacks resolve in Modules/Gameplay/EnemyAttacks.
 
 	Death: XP (Formulas.KillXP per contributor, monster_invasion XPMultiplier while active, party
@@ -663,8 +663,7 @@ end
 
 function EnemyService:_damageFor(st): number
 	local dmgMult = self:GetGlobalModifier()
-	local weak = tonumber(st.Model:GetAttribute("Weakened")) or 0
-	return st.Stats.Damage * dmgMult * math.max(0.1, 1 - weak)
+	return st.Stats.Damage * dmgMult
 end
 
 local function validTarget(model: Model?): boolean

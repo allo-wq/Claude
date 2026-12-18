@@ -7,7 +7,8 @@
 	      source: Player | Model (enemy / boss / decoy; a decoy credits its Owner player) | nil
 	      opts: {Kind = "Physical"|"Ability"|"Dot"|"Environment"|"True", Crit, Knockback, KnockbackDir,
 	             Stun, IgnoreBlock, IgnoreIFrames, Melee, Position, NoNumber, NoLifeSteal, AbilityId,
-	             ArmorPierce? (extra: fraction of defense ignored), Reflected? (internal: no thorns/reflect)}
+	             ArmorPierce? (extra: fraction of defense ignored), DefenseApplied? (extra: caller already
+	             applied Formulas.ApplyDefense, e.g. EnemyAttacks), Reflected? (internal: no thorns/reflect)}
 	      `amount` is the raw attack damage; defense (Formulas.ApplyDefense with the attacker's level)
 	      is applied here for Physical and Ability damage. Dot / Environment / True skip defense.
 	  Heal(targetHumanoid, amount, sourcePlayer?) -> healed
@@ -721,7 +722,7 @@ function CombatService:DealDamage(source: any, targetHumanoid: Humanoid?, amount
 	-- Defense.
 	local attackerLevel = if sourcePlayer then self:_level(sourcePlayer) else modelLevel(sourceModel)
 	local targetStats = if targetPlayer then self:_stats(targetPlayer) else nil
-	if kind == "Physical" or kind == "Ability" then
+	if (kind == "Physical" or kind == "Ability") and not o.DefenseApplied then
 		local defense = if targetStats then (targetStats.Defense or 0) elseif targetModel then modelDefense(targetModel) else 0
 		dmg = Formulas.ApplyDefense(dmg, defense, attackerLevel, if isNum(o.ArmorPierce) then o.ArmorPierce else nil)
 	elseif kind == "Dot" and targetStats then

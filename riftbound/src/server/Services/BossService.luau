@@ -241,8 +241,7 @@ function BossService:_damageFor(st): number
 			mult *= dmg
 		end
 	end
-	local weak = tonumber(st.Model:GetAttribute("Weakened")) or 0
-	return st.Stats.Damage * mult * math.max(0.1, 1 - weak)
+	return st.Stats.Damage * mult
 end
 
 function BossService:SpawnBoss(bossId: string)

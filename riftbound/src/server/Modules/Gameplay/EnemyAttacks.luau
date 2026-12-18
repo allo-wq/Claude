@@ -4,14 +4,14 @@
 	EnemyFX {Kind="Telegraph", Enemy, Pos, Radius, Duration, Shape, Extra} first, then after the
 	windup resolves server-side and fires EnemyFX {Kind="Attack", ...}. All damage to players and
 	decoys goes through CombatService:DealDamage(attackerModel, humanoid, amount, opts) so blocking,
-	dodging, shields, i-frames and decoys work. Player Defense is applied here
-	(Formulas.ApplyDefense with the attacker level) before DealDamage; opts.DefenseApplied = true marks it.
+	dodging, shields, i-frames and decoys work. `amount` is raw attack damage: CombatService applies the
+	victim's Defense (attacker level from the model's Level attribute) and the attacker's Weakened.
 
 	EnemyAttacks.Setup(registry)
 	EnemyAttacks.Execute(ctx, attack, target) -> busySeconds
 	  ctx = {
 	    Model, Humanoid, Root,                attacker
-	    Level: number,                        attacker level (defense formula)
+	    Level: number,                        attacker level
 	    IsBoss: boolean?,
 	    Color: Color3?,                       projectile / telegraph tint
 	    GetDamage: () -> number,              current base damage (before attack DamageMultiplier)
@@ -27,15 +27,16 @@
 	EnemyAttacks.Hit(ctx, targetEntry, damage, attack, fromPosition, melee?) -> dealt
 	EnemyAttacks.GroundBelow(position, up?) -> Vector3   ground point under a position (world raycast)
 	EnemyAttacks.WindupFor(attack) -> seconds            windup raised to Balance.Enemy.TelegraphMinimum
+	EnemyAttacks.Impulse(model, velocity, duration?)      replicated LinearVelocity push (lifts, pulses)
 ]]
 
+local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Riftbound")
 local Config = Shared:WaitForChild("Config")
 local Net = require(Shared:WaitForChild("Net"))
 local Util = require(Shared:WaitForChild("Util"))
-local Formulas = require(Shared:WaitForChild("Formulas"))
 local Balance = require(Config:WaitForChild("Balance"))
 
 local Targets = require(script.Parent:WaitForChild("Targets"))
@@ -167,6 +168,30 @@ local function knock(model: Model, dir: Vector3, force: number)
 	end
 end
 
+-- Short replicated velocity push (works on client-owned characters: the constraint replicates).
+function EnemyAttacks.Impulse(model: Model, velocity: Vector3, duration: number?)
+	local root = Targets.RootOf(model)
+	if not root or root.Anchored then
+		return
+	end
+	local att = Instance.new("Attachment")
+	att.Name = "RiftImpulse"
+	att.Parent = root
+	local lv = Instance.new("LinearVelocity")
+	lv.Name = "RiftImpulse"
+	lv.Attachment0 = att
+	lv.RelativeTo = Enum.ActuatorRelativeTo.World
+	lv.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+	lv.MaxForce = math.max(20000, root.AssemblyMass * 4000)
+	lv.VectorVelocity = velocity
+	lv.Parent = att
+	Debris:AddItem(att, duration or 0.15)
+	local hum = Targets.HumanoidOf(model)
+	if hum then
+		hum:ChangeState(Enum.HumanoidStateType.Freefall)
+	end
+end
+
 local function dotKind(attack): string
 	local id = string.lower(tostring(attack.Id or attack.Name or ""))
 	if string.find(id, "spore") or string.find(id, "bile") or string.find(id, "acid") or string.find(id, "blight") then
@@ -185,15 +210,6 @@ function EnemyAttacks.Hit(ctx, entry, damage: number, attack, fromPos: Vector3, 
 		return 0
 	end
 	local amount = damage
-	if entry.Kind == "Player" and entry.Player then
-		local S = registry.StatsService
-		if S then
-			local ok, stats = pcall(S.GetCombatStats, S, entry.Player)
-			if ok and type(stats) == "table" then
-				amount = Formulas.ApplyDefense(amount, tonumber(stats.Defense) or 0, ctx.Level or 1)
-			end
-		end
-	end
 	local dir = Targets.FlatDir(fromPos, entry.Root.Position)
 	local ok, dealt = pcall(C.DealDamage, C, ctx.Model, entry.Humanoid, amount, {
 		Kind = "Physical",
@@ -202,7 +218,6 @@ function EnemyAttacks.Hit(ctx, entry, damage: number, attack, fromPos: Vector3, 
 		Stun = attack.Stun,
 		Melee = melee == true,
 		Position = entry.Root.Position,
-		DefenseApplied = true,
 	})
 	if not ok then
 		warn("[EnemyAttacks] DealDamage failed: " .. tostring(dealt))
@@ -281,7 +296,7 @@ local function resolveCircle(ctx, attack, center: Vector3, radius: number)
 		if dy <= math.max(8, radius * 0.6) then
 			EnemyAttacks.Hit(ctx, e, dmg, attack, center, false)
 			if tonumber(attack.Lift) and attack.Lift > 0 and e.Humanoid.Health > 0 then
-				knock(e.Model, Vector3.yAxis, math.min(160, attack.Lift * 3))
+				EnemyAttacks.Impulse(e.Model, Vector3.new(0, math.min(120, attack.Lift * 2), 0), 0.2)
 			end
 		end
 	end
