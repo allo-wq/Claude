@@ -8,6 +8,9 @@ Usage:
   python3 tools/push.py                 # write build/push/chunk_XX.luau for all files
   python3 tools/push.py src/server/Foo.luau src/shared   # only these files/folders
   python3 tools/push.py --max-bytes 90000
+  python3 tools/push.py --remote <git-ref>   # small chunks that HttpGet each file from the
+                                             # public GitHub repo at that ref (needs the place's
+                                             # "Allow HTTP Requests" on while loading)
 
 Mapping follows default.project.json:
   src/shared -> ReplicatedStorage.Riftbound
@@ -132,6 +135,62 @@ def build_chunks(entries, max_bytes):
     return [PRELUDE + "".join(c) + "return done\n" for c in chunks]
 
 
+REPO_RAW = "https://raw.githubusercontent.com/allo-wq/claude/%s/riftbound/%s"
+
+REMOTE_PRELUDE = PRELUDE + r'''
+local Http = game:GetService("HttpService")
+local failed = {}
+local function fetch(url)
+	for attempt = 1, 3 do
+		local ok, body = pcall(Http.GetAsync, Http, url, true)
+		if ok then return body end
+		task.wait(0.5 * attempt)
+	end
+	return nil
+end
+local jobs = {}
+local function want(servicePath, names, cls, url)
+	table.insert(jobs, { servicePath, names, cls, url })
+end
+'''
+
+REMOTE_RUN = r'''
+local bodies, pending = {}, #jobs
+for i, j in ipairs(jobs) do
+	task.spawn(function()
+		bodies[i] = fetch(j[4])
+		pending -= 1
+	end)
+end
+local t0 = os.clock()
+while pending > 0 and os.clock() - t0 < 45 do task.wait(0.1) end
+for i, j in ipairs(jobs) do
+	if bodies[i] then
+		table.insert(done, put(j[1], j[2], j[3], bodies[i]))
+	else
+		table.insert(failed, j[4])
+	end
+end
+return { loaded = #done, failed = failed }
+'''
+
+
+def build_remote_chunks(entries, ref, per_chunk=40):
+    chunks = []
+    for start in range(0, len(entries), per_chunk):
+        body = "".join(
+            "want(%s, %s, %s, %s)\n" % (
+                "{" + ", ".join(json.dumps(x) for x in e[0]) + "}",
+                "{" + ", ".join(json.dumps(n) for n in e[1]) + "}",
+                json.dumps(e[2]),
+                json.dumps(REPO_RAW % (ref, e[4])),
+            )
+            for e in entries[start:start + per_chunk]
+        )
+        chunks.append(REMOTE_PRELUDE + body + REMOTE_RUN)
+    return chunks
+
+
 def main():
     args = sys.argv[1:]
     max_bytes = 90000
@@ -139,10 +198,15 @@ def main():
         i = args.index("--max-bytes")
         max_bytes = int(args[i + 1])
         del args[i:i + 2]
+    ref = None
+    if "--remote" in args:
+        i = args.index("--remote")
+        ref = args[i + 1]
+        del args[i:i + 2]
     entries = collect(args)
     # Folders-as-scripts (init files) must be created before their children.
     entries.sort(key=lambda e: (e[0], len(e[1])))
-    chunks = build_chunks(entries, max_bytes)
+    chunks = build_remote_chunks(entries, ref) if ref else build_chunks(entries, max_bytes)
     out = os.path.join(ROOT, "build", "push")
     os.makedirs(out, exist_ok=True)
     for f in os.listdir(out):
