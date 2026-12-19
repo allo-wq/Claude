@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Silver headbop</title>
+<meta name="claude:search" content="An interactive head-bob animation of a spiky-haired fighter drawn in silver and black, bent forward with glowing white orbs around him. The original artwork is mesh-warped in real time so the head nods to a beat while the hair whips, shoulders bounce and light pulses. Sliders control tempo, intensity, snap, follow-through, sway, hair, camera shake, zoom punch, light and particles, with presets, tap tempo, a built-in drum beat and a music-file mode that bops to your own track.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0d10;--panel:#14171c;--line:#262b33;--ink:#e9edf2;--dim:#9aa3ae;--acc:#cfe3ff;--hot:#ffffff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(120% 80% at 30% 0%,#1d222a 0%,var(--bg) 60%);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+header{max-width:1240px;margin:0 auto;padding:20px 16px 8px;display:flex;flex-wrap:wrap;align-items:end;gap:8px 20px;justify-content:space-between}
+h1{font:600 clamp(32px,5vw,48px)/1.05 Oswald,Impact,sans-serif;margin:0;letter-spacing:.01em}
+header p{margin:0;color:var(--dim);font-size:15px;max-width:52ch}
+main{max-width:1240px;margin:0 auto;padding:8px 16px 32px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+#stage{position:relative;aspect-ratio:1;width:100%;border-radius:14px;overflow:hidden;background:#000;box-shadow:0 20px 60px #0009,0 0 0 1px var(--line)}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#hud{position:absolute;left:12px;bottom:12px;display:flex;gap:8px;align-items:center;font:600 13px Inter;color:#fff;background:#0008;padding:6px 10px;border-radius:999px;backdrop-filter:blur(6px)}
+#dots{display:flex;gap:5px}#dots i{width:9px;height:9px;border-radius:50%;background:#ffffff33;transition:background .08s,box-shadow .08s}
+#dots i.on{background:#fff;box-shadow:0 0 10px #fff}
+#err{position:absolute;inset:0;display:none;place-items:center;padding:24px;text-align:center;color:#fff;background:#000c}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button,select,.file{font:600 15px Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover,.file:hover{border-color:#4a5360}
+button.on{background:var(--acc);color:#0b0d10;border-color:var(--acc)}
+button:focus-visible,select:focus-visible,input:focus-visible,.file:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+.file{display:inline-flex;align-items:center;gap:6px}.file input{position:absolute;opacity:0;width:1px;height:1px}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+aside h2{font:500 20px/1.1 Oswald,sans-serif;margin:0 0 10px;letter-spacing:.02em}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}.presets button{min-height:38px;font-size:14px;padding:0 12px}
+.grp{margin:14px 0 4px;font-size:13px;color:var(--dim);font-weight:600}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:2px 10px;align-items:center;padding:4px 0}
+.row label{font-size:15px;font-weight:500}
+.row output{grid-row:1;grid-column:2;text-align:right;font-size:14px;color:var(--acc);font-variant-numeric:tabular-nums}
+.row input{grid-column:1/3}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--acc) var(--p,50%),#2b313a var(--p,50%))}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--acc) var(--p,50%),#2b313a var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 4px #ffffff22,0 2px 6px #0008}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 4px #ffffff22}
+.sel{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:6px}
+.sel label{font-size:13px;color:var(--dim);display:grid;gap:4px}
+select{font-size:16px;width:100%}
+.note{font-size:13px;color:var(--dim);margin:12px 0 0}
+kbd{font:600 12px Inter;border:1px solid var(--line);border-radius:5px;padding:1px 5px;background:#0b0d10}
+@media(prefers-reduced-motion:reduce){#dots i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Silver headbop</h1>
+  <p>Your artwork, mesh-warped live: the head nods on the beat, hair whips behind it, shoulders dip and the light pulses.</p>
+</header>
+<main>
+  <section>
+    <div id="stage">
+      <canvas id="gl"></canvas>
+      <canvas id="fx"></canvas>
+      <div id="hud"><span id="dots"><i></i><i></i><i></i><i></i></span><span id="bpmOut">96 BPM</span></div>
+      <div id="err">This browser can't run WebGL, which the animation needs.</div>
+    </div>
+    <div class="bar">
+      <button id="play" class="on" aria-pressed="true">Pause</button>
+      <button id="snd" aria-pressed="false">Beat sound off</button>
+      <button id="tap">Tap tempo</button>
+      <label class="file">Bop to a song<input id="song" type="file" accept="audio/*"></label>
+      <button id="rig" aria-pressed="false">Show rig</button>
+    </div>
+    <p class="note"><kbd>Space</kbd> play/pause · <kbd>T</kbd> tap tempo · <kbd>B</kbd> beat sound. Load a song and the bop locks onto its kicks.</p>
+  </section>
+  <aside>
+    <h2>Presets</h2>
+    <div class="presets" id="presets"></div>
+    <div id="sliders"></div>
+    <div class="sel">
+      <label>Pattern<select id="pattern"><option value="1">Every beat</option><option value="2">Half-time</option><option value="0.5">Double-time</option></select></label>
+      <label>Style<select id="style"><option value="nod">Nod</option><option value="groove">Groove sway</option><option value="bang">Headbang</option><option value="float">Floating calm</option></select></label>
+    </div>
+  </aside>
+</main>
+
+<script>
+{
+const IMG = "__IMG__";
+const S = 736;
+
+// ---------- controls ----------
+const groups = [
+  ["Rhythm", [
+    ["bpm","Tempo",50,200,96," BPM"],
+    ["swing","Swing",0,100,0,"%"],
+    ["snap","Snap",0,100,60,"%"],
+    ["follow","Follow-through",0,100,40,"%"],
+  ]],
+  ["Motion", [
+    ["intensity","Intensity",0,100,60,"%"],
+    ["sway","Side sway",0,100,25,"%"],
+    ["shoulders","Shoulder bounce",0,100,45,"%"],
+    ["breath","Breathing",0,100,35,"%"],
+    ["hair","Hair whip",0,100,45,"%"],
+  ]],
+  ["Camera & light", [
+    ["shake","Camera shake",0,100,15,"%"],
+    ["punch","Zoom punch",0,100,30,"%"],
+    ["light","Light pulse",0,100,45,"%"],
+    ["aberr","Impact split",0,100,20,"%"],
+    ["particles","Energy orbs",0,100,50,"%"],
+    ["sens","Song sensitivity",0,100,55,"%"],
+  ]],
+];
+const defs = {}; groups.forEach(g=>g[1].forEach(d=>defs[d[0]]=d));
+document.getElementById('sliders').innerHTML = groups.map(([name,items])=>
+  `<div class="grp">${name}</div>`+items.map(([id,l,mn,mx,v])=>
+  `<div class="row"><label for="${id}">${l}</label><output id="${id}O"></output><input type="range" id="${id}" min="${mn}" max="${mx}" value="${v}"></div>`).join('')).join('');
+
+const presets = {
+  Chill:{bpm:84,swing:20,snap:35,follow:55,intensity:40,sway:35,shoulders:35,breath:50,hair:35,shake:0,punch:10,light:30,aberr:0,particles:40,pattern:"1",style:"groove"},
+  Groove:{bpm:98,swing:30,snap:60,follow:40,intensity:60,sway:30,shoulders:45,breath:35,hair:45,shake:10,punch:25,light:45,aberr:15,particles:50,pattern:"1",style:"groove"},
+  Hype:{bpm:140,swing:0,snap:80,follow:35,intensity:75,sway:15,shoulders:60,breath:20,hair:65,shake:35,punch:55,light:70,aberr:45,particles:75,pattern:"1",style:"nod"},
+  Headbang:{bpm:172,swing:0,snap:95,follow:25,intensity:100,sway:5,shoulders:75,breath:10,hair:100,shake:60,punch:70,light:80,aberr:70,particles:90,pattern:"1",style:"bang"},
+  Float:{bpm:62,swing:0,snap:15,follow:70,intensity:22,sway:20,shoulders:15,breath:80,hair:30,shake:0,punch:5,light:60,aberr:0,particles:85,pattern:"2",style:"float"},
+};
+document.getElementById('presets').innerHTML = Object.keys(presets).map(k=>`<button data-p="${k}">${k}</button>`).join('');
+
+const $ = id=>document.getElementById(id);
+const P = {}; // live values
+function readAll(){
+  for(const id in defs){
+    const el=$(id), d=defs[id];
+    P[id]=+el.value;
+    $(id+'O').textContent=el.value+d[5].replace(' BPM','');
+    el.style.setProperty('--p',((el.value-d[2])/(d[3]-d[2])*100)+'%');
+  }
+  P.pattern=+$('pattern').value; P.style=$('style').value;
+  $('bpmOut').textContent=(songMode?'Song · ':'')+Math.round(songMode&&songBpm?songBpm:P.bpm)+' BPM';
+}
+function applyState(st){
+  for(const k in st){const el=$(k); if(el) el.value=st[k];}
+  readAll();
+}
+let songMode=false, songBpm=0;
+
+// ---------- WebGL ----------
+const gc=$('gl'), fx=$('fx'), fctx=fx.getContext('2d');
+let gl=gc.getContext('webgl2',{preserveDrawingBuffer:false})||gc.getContext('webgl');
+const isGL2 = typeof WebGL2RenderingContext!=='undefined' && gl instanceof WebGL2RenderingContext;
+if(!gl){ $('err').style.display='grid'; }
+
+const VS=`attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}`;
+const FS=`precision highp float;
+varying vec2 v;uniform sampler2D T;
+uniform float uAng,uHair,uFlut,uHx,uHy,uBy,uBreath,uZoom,uRot,uTime,uLight,uAb,uDebug,uGrain;
+uniform vec2 uShake;
+const vec2 PIV=vec2(302.,268.);
+const vec2 HC=vec2(225.,175.);
+const vec2 LA=vec2(250.,345.);
+const vec2 LN=vec2(-.592,-.806);
+const vec2 BC=vec2(500.,480.);
+const vec2 BR=vec2(330.,320.);
+vec2 rot(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(c*p.x-s*p.y,s*p.x+c*p.y);}
+float headW(vec2 p){
+  float side=smoothstep(-28.,42.,dot(p-LA,LN));
+  float rad=1.-smoothstep(300.,460.,length(p-HC));
+  return side*rad;
+}
+float bodyW(vec2 p){return 1.-smoothstep(.62,1.2,length((p-BC)/BR));}
+vec2 warp(vec2 p){
+  vec2 s=p;
+  float wb=bodyW(p), wh=headW(p);
+  s=BC+(s-BC)/(1.+uBreath*wb);
+  s.y-=uBy*wb;
+  s-=vec2(uHx,uHy)*wh;
+  float d=length(s-PIV);
+  float tip=smoothstep(130.,330.,d);
+  s=PIV+rot(s-PIV,-(uAng+uHair*tip)*wh);
+  vec2 dir=normalize(s-PIV+1e-4);
+  s+=vec2(-dir.y,dir.x)*sin(uTime*7.+d*.045)*uFlut*tip*wh;
+  return s;
+}
+vec3 tex(vec2 s){return texture2D(T,s/736.).rgb;}
+float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void main(){
+  vec2 p=v*736.;
+  vec2 C=vec2(368.);
+  p=rot(p-C,-uRot)/uZoom+C-uShake;
+  vec2 s=warp(p);
+  vec2 ab=(p-C)/368.*uAb;
+  vec3 col=vec3(tex(s+ab).r,tex(s).g,tex(s-ab).b);
+  float lg=exp(-dot(p-vec2(255.,330.),p-vec2(255.,330.))/(2.*170.*170.));
+  col+=uLight*lg*vec3(.86,.92,1.);
+  col=mix(col,col*col*(3.-2.*col),uLight*.25);
+  float vg=smoothstep(.95,.35,length(v-.5));
+  col*=mix(.82,1.,vg);
+  col+=(h(v*736.+uTime)-.5)*uGrain;
+  if(uDebug>.5){
+    col=mix(col,vec3(1.,.25,.2),headW(p)*.45);
+    col=mix(col,vec3(.2,.55,1.),bodyW(p)*.35);
+    if(length(p-PIV)<7.)col=vec3(1.,1.,0.);
+  }
+  gl_FragColor=vec4(col,1.);
+}`;
+let U={};
+function sh(t,src){const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s;}
+if(gl){
+  const pr=gl.createProgram();
+  gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));
+  gl.linkProgram(pr);gl.useProgram(pr);
+  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const al=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
+  ['uAng','uHair','uFlut','uHx','uHy','uBy','uBreath','uZoom','uRot','uTime','uLight','uAb','uDebug','uGrain','uShake'].forEach(n=>U[n]=gl.getUniformLocation(pr,n));
+}
+let ready=false;
+const img=new Image();
+img.onload=()=>{
+  if(!gl)return;
+  const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+  const wrap=isGL2?gl.MIRRORED_REPEAT:gl.CLAMP_TO_EDGE;
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrap);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrap);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  ready=true;
+};
+img.src=IMG;
+
+function resize(){
+  const r=$('stage').getBoundingClientRect();
+  const dpr=Math.min(2,devicePixelRatio||1);
+  const n=Math.round(r.width*dpr);
+  if(gc.width!==n){gc.width=gc.height=n;fx.width=fx.height=n;if(gl)gl.viewport(0,0,n,n);}
+}
+const ro=new ResizeObserver(resize);ro.observe($('stage'));
+
+// ---------- springs ----------
+class Spring{constructor(){this.x=0;this.v=0;}step(target,f,z,dt){const k=(2*Math.PI*f)**2,c=2*z*Math.sqrt(k);this.v+=(k*(target-this.x)-c*this.v)*dt;this.x+=this.v*dt;}}
+const sp={ang:new Spring(),hy:new Spring(),hx:new Spring(),by:new Spring(),hair:new Spring(),zoom:new Spring()};
+
+// ---------- timing ----------
+let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+let beat=0, nextHit=0, hitCount=0, lastHit=-10, clock=0, lastT=performance.now(), env=0, debug=false, sound=false;
+let flash=0;
+
+function hit(strong){
+  lastHit=clock; hitCount++;
+  const dots=document.querySelectorAll('#dots i');
+  dots.forEach((d,i)=>d.classList.toggle('on',i===(hitCount-1)%4));
+  burst(strong?1.4:1);
+  if(sound&&!songMode) drum((hitCount-1)%4);
+}
+
+// ---------- audio ----------
+let actx=null, analyser=null, songEl=null, fbuf=null, energyAvg=0, lastOnset=-1, onsetTimes=[];
+function ac(){if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();return actx;}
+function drum(i){
+  const a=ac(),t=a.currentTime;
+  // kick
+  const o=a.createOscillator(),g=a.createGain();
+  o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(42,t+.12);
+  g.gain.setValueAtTime(.9,t);g.gain.exponentialRampToValueAtTime(.001,t+.35);
+  o.connect(g).connect(a.destination);o.start(t);o.stop(t+.36);
+  // snare on 2 & 4
+  if(i%2===1){
+    const len=.18*a.sampleRate,buf=a.createBuffer(1,len,a.sampleRate),d=buf.getChannelData(0);
+    for(let j=0;j<len;j++)d[j]=(Math.random()*2-1)*(1-j/len)**2;
+    const n=a.createBufferSource(),f=a.createBiquadFilter(),ng=a.createGain();
+    n.buffer=buf;f.type='highpass';f.frequency.value=1400;ng.gain.value=.45;
+    n.connect(f).connect(ng).connect(a.destination);n.start(t);
+  }
+  // hat on the off-beat
+  const unit=60/P.bpm*P.pattern;
+  const len=.04*a.sampleRate,buf=a.createBuffer(1,len,a.sampleRate),d=buf.getChannelData(0);
+  for(let j=0;j<len;j++)d[j]=(Math.random()*2-1)*(1-j/len);
+  const n=a.createBufferSource(),f=a.createBiquadFilter(),hg=a.createGain();
+  n.buffer=buf;f.type='highpass';f.frequency.value=7000;hg.gain.value=.18;
+  n.connect(f).connect(hg).connect(a.destination);n.start(t+unit/2);
+}
+$('song').addEventListener('change',e=>{
+  const file=e.target.files[0]; if(!file)return;
+  const a=ac();
+  if(songEl){songEl.pause();}
+  songEl=new Audio(URL.createObjectURL(file));songEl.loop=true;
+  const src=a.createMediaElementSource(songEl);
+  analyser=a.createAnalyser();analyser.fftSize=1024;analyser.smoothingTimeConstant=.2;
+  src.connect(analyser);analyser.connect(a.destination);
+  fbuf=new Uint8Array(analyser.frequencyBinCount);
+  songMode=true;songBpm=0;onsetTimes=[];energyAvg=0;
+  e.target.parentElement.firstChild.textContent='Song: '+file.name.slice(0,18)+' ';
+  if(playing)songEl.play().catch(()=>{});
+  readAll();
+});
+function songTick(){
+  if(!analyser)return;
+  analyser.getByteFrequencyData(fbuf);
+  const binHz=actx.sampleRate/analyser.fftSize;let e=0,n=0;
+  for(let i=1;i*binHz<150;i++){e+=fbuf[i];n++;}
+  e/=n*255;
+  const thr=1.08+ (1-P.sens/100)*0.5;
+  const minGap=60/200*P.pattern;
+  if(e>energyAvg*thr && e>.25 && clock-lastOnset>minGap){
+    if(lastOnset>0){onsetTimes.push(clock-lastOnset);if(onsetTimes.length>12)onsetTimes.shift();
+      const s=[...onsetTimes].sort((a,b)=>a-b),m=s[s.length>>1];let b=60/m;while(b<70)b*=2;while(b>190)b/=2;songBpm=b;readAll();}
+    lastOnset=clock;hit(e>.6);
+  }
+  energyAvg=energyAvg*.93+e*.07;
+}
+
+// ---------- particles ----------
+const parts=[];
+const spr=document.createElement('canvas');spr.width=spr.height=64;
+{const c=spr.getContext('2d'),g=c.createRadialGradient(32,32,0,32,32,32);
+ g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.25,'rgba(240,246,255,.9)');g.addColorStop(.5,'rgba(200,220,255,.25)');g.addColorStop(1,'rgba(200,220,255,0)');
+ c.fillStyle=g;c.fillRect(0,0,64,64);}
+function spawn(n,fromBody){
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2;
+    let x,y;
+    if(fromBody){x=260+Math.random()*420;y=120+Math.random()*560;}
+    else{x=Math.random()*S;y=S*.2+Math.random()*S*.9;}
+    parts.push({x,y,vx:(Math.random()-.4)*14+Math.cos(a)*6,vy:-18-Math.random()*40,r:2+Math.random()*4.5,life:0,max:2+Math.random()*3,ph:Math.random()*6});
+  }
+}
+function burst(k){const n=Math.round(P.particles/100*10*k);spawn(n,true);for(let i=parts.length-n;i<parts.length;i++){if(i<0)continue;const q=parts[i];q.vy*=2.2;q.vx*=2;}}
+let spawnAcc=0;
+function drawFx(dt){
+  const w=fx.width,sc=w/S;
+  fctx.clearRect(0,0,w,w);
+  spawnAcc+=dt*P.particles/100*9;
+  while(spawnAcc>1){spawn(1,false);spawnAcc--;}
+  fctx.globalCompositeOperation='lighter';
+  for(let i=parts.length-1;i>=0;i--){
+    const q=parts[i];q.life+=dt;
+    if(q.life>q.max||q.y<-20){parts.splice(i,1);continue;}
+    q.vx*=.985;q.vy*=.99;q.x+=q.vx*dt+Math.sin(clock*1.7+q.ph)*6*dt;q.y+=q.vy*dt;
+    const t=q.life/q.max,al=Math.min(1,t*6)*(1-t)*(.75+.25*Math.sin(clock*9+q.ph));
+    const r=q.r*(1+env*.4)*3*sc;
+    fctx.globalAlpha=al;fctx.drawImage(spr,q.x*sc-r,q.y*sc-r,r*2,r*2);
+  }
+  fctx.globalAlpha=1;fctx.globalCompositeOperation='source-over';
+  if(flash>0.01){fctx.fillStyle=`rgba(235,242,255,${flash*.12})`;fctx.fillRect(0,0,w,w);}
+}
+
+// ---------- main loop ----------
+function frame(now){
+  const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
+  if(playing){
+    clock+=dt;
+    const bpm=P.bpm, unit=P.pattern;
+    if(!songMode){
+      beat+=dt*bpm/60;
+      if(beat>=nextHit){
+        hit(false);
+        const k=Math.floor(beat/unit+1e-6)+1;
+        nextHit=k*unit+(k%2?P.swing/100*unit*.5:0);
+        if(nextHit<=beat)nextHit=beat+unit*.5;
+      }
+    }else{songTick();beat+=dt*(songBpm||bpm)/60;}
+  }
+  const style=P.style;
+  const bpmNow=songMode&&songBpm?songBpm:P.bpm;
+  const unitSec=60/bpmNow*P.pattern;
+  const tau=clock-lastHit;
+  const decay=unitSec*(0.62-P.snap/100*0.32);
+  env=Math.exp(-tau/Math.max(.04,decay));
+  if(!playing)env*=0;
+  const I=P.intensity/100;
+  const bangK=style==='bang'?1.6:style==='float'?.55:1;
+  const f=2.2+P.snap/100*7.5, z=1.05-P.follow/100*.75;
+
+  // targets
+  const sway=Math.sin(Math.PI*beat)*(style==='groove'?1.4:style==='float'?.8:.6)*P.sway/100;
+  const floatY=style==='float'?Math.sin(clock*1.3)*6:0;
+  const tAng=-(I*0.24*bangK)*env;           // radians, negative = nod down/forward
+  const tHy=I*12*bangK*env+floatY;
+  const tHx=-I*6*env+sway*10;
+  const tBy=P.shoulders/100*9*env*(style==='bang'?1.4:1)+floatY*.6;
+  const stepN=Math.ceil(dt/(1/240));const h=dt/stepN;
+  for(let i=0;i<stepN;i++){
+    sp.ang.step(tAng,f,z,h);sp.hy.step(tHy,f,z,h);sp.hx.step(tHx,f*.8,z,h);
+    sp.by.step(tBy,f*.8,Math.min(1,z+.15),h);
+    sp.hair.step(sp.ang.x,f*.45,.22+(1-P.hair/100)*.5,h);
+    sp.zoom.step(env,9,.6,h);
+  }
+  flash=P.light/100*env*env;
+  const breathV=(Math.sin(clock*2*Math.PI/(style==='float'?5.5:4))*.5+.5)*P.breath/100*0.014;
+  const shakeA=P.shake/100*7*env*env;
+  if(ready&&gl){
+    gl.uniform1f(U.uAng,sp.ang.x);
+    gl.uniform1f(U.uHair,(sp.hair.x-sp.ang.x)*(0.6+P.hair/100*1.6));
+    gl.uniform1f(U.uFlut,P.hair/100*(1.2+env*3.5));
+    gl.uniform1f(U.uHx,sp.hx.x);gl.uniform1f(U.uHy,sp.hy.x+sp.by.x*.8);
+    gl.uniform1f(U.uBy,sp.by.x);gl.uniform1f(U.uBreath,breathV);
+    gl.uniform1f(U.uZoom,1.035+P.punch/100*.045*sp.zoom.x);
+    gl.uniform1f(U.uRot,sway*0.012);
+    gl.uniform1f(U.uTime,clock);
+    gl.uniform1f(U.uLight,P.light/100*(.12+.5*env));
+    gl.uniform1f(U.uAb,P.aberr/100*5*env);
+    gl.uniform1f(U.uDebug,debug?1:0);
+    gl.uniform1f(U.uGrain,.035);
+    gl.uniform2f(U.uShake,(Math.random()-.5)*shakeA,(Math.random()-.5)*shakeA);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  }
+  drawFx(playing?dt:0);
+  requestAnimationFrame(frame);
+}
+
+// ---------- UI wiring ----------
+$('sliders').addEventListener('input',()=>{readAll();save();});
+$('pattern').addEventListener('change',()=>{readAll();save();});
+$('style').addEventListener('change',()=>{readAll();save();});
+$('presets').addEventListener('click',e=>{const k=e.target.dataset.p;if(k){applyState(presets[k]);save();}});
+function setPlay(v){playing=v;$('play').textContent=v?'Pause':'Play';$('play').classList.toggle('on',v);$('play').setAttribute('aria-pressed',v);
+  if(songEl){v?songEl.play().catch(()=>{}):songEl.pause();}}
+$('play').onclick=()=>setPlay(!playing);
+function setSound(v){sound=v;$('snd').textContent=v?'Beat sound on':'Beat sound off';$('snd').classList.toggle('on',v);$('snd').setAttribute('aria-pressed',v);if(v)ac();}
+$('snd').onclick=()=>setSound(!sound);
+$('rig').onclick=()=>{debug=!debug;$('rig').classList.toggle('on',debug);$('rig').setAttribute('aria-pressed',debug);};
+let taps=[];
+function tap(){const t=performance.now();taps=taps.filter(x=>t-x<2500);taps.push(t);
+  if(taps.length>1){const b=60000/((t-taps[0])/(taps.length-1));$('bpm').value=Math.max(50,Math.min(200,Math.round(b)));readAll();save();}
+  beat=Math.ceil(beat);nextHit=beat;}
+$('tap').onclick=tap;
+addEventListener('keydown',e=>{
+  if(e.target.closest('input,select,button')&&e.key!=='t'&&e.key!=='T')return;
+  if(e.code==='Space'){e.preventDefault();setPlay(!playing);}
+  else if(e.key==='t'||e.key==='T')tap();
+  else if(e.key==='b'||e.key==='B')setSound(!sound);
+});
+function state(){const o={};for(const id in defs)o[id]=$(id).value;o.pattern=$('pattern').value;o.style=$('style').value;return o;}
+function save(){try{localStorage.setItem('headbop',JSON.stringify(state()));}catch(e){}}
+function start(data){
+  let st=data&&data.bpm?data:null;
+  if(!st){try{st=JSON.parse(localStorage.getItem('headbop')||'null');}catch(e){}}
+  applyState(st||{});
+  setPlay(playing);
+  resize();
+  requestAnimationFrame(frame);
+}
+window.claude?.hot?.snapshot?.(state);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
