@@ -1248,6 +1248,7 @@ $('rec').addEventListener('click', () => {
   r.start(250);
   recorder = {r, t0: performance.now()};
   $('rec').setAttribute('data-on', '');
+  $('rec').textContent = 'Stop recording';
   setTimeout(() => { if (recorder && recorder.r === r) r.stop(); }, 60000);
 });
 
