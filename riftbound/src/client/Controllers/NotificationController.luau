@@ -877,6 +877,11 @@ function NotificationController:_onZoneChanged()
 		if os.clock() - discoverShownAt < 2 then
 			return
 		end
+		-- HudController shows its own zone title popup on every Zone change; avoid a second banner.
+		local hud = self.Registry and self.Registry.HudController
+		if hud and hud.ShowZonePopup then
+			return
+		end
 		self:_zoneEnterBanner(z)
 	end)
 end
