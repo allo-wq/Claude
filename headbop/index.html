@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Head bop studio</title>
-<meta name="claude:search" content="An interactive head-bop animation of a spiky-haired anime fighter drawn in silver and charcoal, rigged on a deformable mesh so his head nods to a beat while the hair springs, the back bounces and glowing orbs drift. Sliders set tempo, swing, snap, intensity, neck reach, hair bounce, camera punch, aura glow and particles, with presets, tap tempo, a built-in drum beat, a mode that syncs to your own song and clip recording. Similar to a Live2D-style puppet rig or a music-video edit.">
+<meta name="claude:search" content="An interactive head-bop animation of a spiky-haired anime fighter drawn in silver and charcoal, rigged on a deformable mesh with bones so his head nods to a beat, each hair spike flicks on its own spring, the back bounces and glowing orbs drift. Sliders set tempo, swing, snap, intensity, head tilt, neck reach, hair bounce, spike flick, camera punch and tilt, aura glow, color grades and particles, with presets, tap tempo, layer toggles, a breakdown that blows the picture apart into its layers, mesh and bones, a built-in drum beat, a mode that syncs to your own song and clip recording. Similar to a Live2D-style puppet rig or a music-video edit.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
@@ -72,6 +72,8 @@ select{width:100%;font:16px Barlow,system-ui,sans-serif;min-height:44px;padding:
 .file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
 #songinfo{color:var(--muted);margin:8px 0 0;font-size:15px}
 .keys{color:var(--muted);font-size:14px;margin:8px 0 0}
+.layers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px;clear:both}
+#bd[aria-pressed=true]{background:#ffc965;border-color:#ffc965;color:#1d1300}
 kbd{font:600 13px Barlow,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 5px;color:var(--ink)}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:10px 16px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100vw - 32px)}
 #toast.show{opacity:1}
@@ -112,6 +114,7 @@ kbd{font:600 13px Barlow,sans-serif;border:1px solid var(--line);border-bottom-w
       <span id="bpmout">96<small>BPM</small></span>
       <button id="tap" title="Tap along to set the tempo (T)">Tap tempo</button>
       <span class="sp"></span>
+      <button id="bd" aria-pressed="false" title="Blow the picture apart into its layers, mesh and bones (X)">Breakdown</button>
       <button id="orig" title="Hold to see the untouched picture (O)">Hold for original</button>
       <label class="check"><input type="checkbox" id="showrig"> Show rig</label>
       <p class="note" id="note" hidden></p>
@@ -119,7 +122,7 @@ kbd{font:600 13px Barlow,sans-serif;border:1px solid var(--line);border-bottom-w
   </section>
   <aside aria-label="Controls">
     <div class="presets" id="presets"></div>
-    <div class="row2"><button id="reset" title="Put every slider back to the selected preset">Reset sliders</button><button id="randomize" title="Roll a random groove">Surprise me</button></div>
+    <div class="row2"><button id="reset" title="Put every slider back to the selected preset and show every layer">Reset sliders</button><button id="randomize" title="Roll a random groove">Surprise me</button></div>
     <fieldset><legend>Rhythm</legend>
       <div class="sliders" data-g="rhythm"></div>
       <label class="sel"><span>Nod on</span>
@@ -128,7 +131,19 @@ kbd{font:600 13px Barlow,sans-serif;border:1px solid var(--line);border-bottom-w
     </fieldset>
     <fieldset><legend>Head and body</legend><div class="sliders" data-g="motion"></div></fieldset>
     <fieldset><legend>Hair</legend><div class="sliders" data-g="hair"></div></fieldset>
-    <fieldset><legend>Effects</legend><div class="sliders" data-g="fx"></div></fieldset>
+    <fieldset><legend>Effects</legend><div class="sliders" data-g="fx"></div>
+      <label class="sel"><span>Color grade</span>
+        <select id="grade"><option value="none">Original colors</option><option value="crimson">Crimson</option><option value="gold">Gold</option><option value="ice">Ice</option><option value="violet">Violet</option><option value="mono">Black and white</option><option value="cycle">Switch every 2 bars</option></select>
+      </label>
+    </fieldset>
+    <fieldset><legend>Layers</legend>
+      <div class="layers">
+        <label class="check"><input type="checkbox" id="ly-bg" checked> Background</label>
+        <label class="check"><input type="checkbox" id="ly-fig" checked> Fighter</label>
+        <label class="check"><input type="checkbox" id="ly-glow" checked> Rim glow</label>
+        <label class="check"><input type="checkbox" id="ly-orbs" checked> Orbs</label>
+      </div>
+    </fieldset>
     <fieldset><legend>Sound</legend>
       <label class="sel"><span>Beat style</span>
         <select id="style"><option value="phonk">Phonk</option><option value="boombap">Boom bap</option><option value="house">House</option></select>
@@ -136,7 +151,7 @@ kbd{font:600 13px Barlow,sans-serif;border:1px solid var(--line);border-bottom-w
       <div class="sliders" data-g="sound"></div>
       <label class="btn file" id="songbtn">Bop to your own song<input type="file" id="song" accept="audio/*"></label>
       <p id="songinfo">The tempo and beat grid are detected from the file, and the head locks to them.</p>
-      <p class="keys"><kbd>Space</kbd> play · <kbd>T</kbd> tap · <kbd>B</kbd> sound · <kbd>R</kbd> rig · hold <kbd>O</kbd> original · drag the head to pull it</p>
+      <p class="keys"><kbd>Space</kbd> play · <kbd>T</kbd> tap · <kbd>B</kbd> sound · <kbd>R</kbd> rig · <kbd>X</kbd> breakdown · hold <kbd>O</kbd> original · drag the head to pull it</p>
     </fieldset>
   </aside>
 </main>
@@ -154,32 +169,37 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const PARAMS = [
   ['rhythm', 'bpm', 'Tempo', 60, 200, 'BPM'],
   ['rhythm', 'swing', 'Swing'], ['rhythm', 'accent', 'Downbeat accent'], ['rhythm', 'snap', 'Snap'],
-  ['motion', 'intensity', 'Intensity'], ['motion', 'reach', 'Neck reach'], ['motion', 'bounce', 'Body bounce'],
-  ['motion', 'lag', 'Body lag'], ['motion', 'sway', 'Sway'], ['motion', 'breath', 'Breathing'],
-  ['hair', 'hair', 'Hair bounce'], ['hair', 'stiff', 'Hair stiffness'], ['hair', 'wind', 'Aura wind'],
-  ['fx', 'punch', 'Camera punch'], ['fx', 'shake', 'Shake'], ['fx', 'aura', 'Aura pulse'], ['fx', 'flash', 'Beat flash'],
+  ['motion', 'intensity', 'Intensity'], ['motion', 'tilt', 'Head tilt'], ['motion', 'reach', 'Neck reach'],
+  ['motion', 'bounce', 'Body bounce'], ['motion', 'lag', 'Body lag'], ['motion', 'sway', 'Sway'], ['motion', 'breath', 'Breathing'],
+  ['hair', 'hair', 'Hair bounce'], ['hair', 'flick', 'Spike flick'], ['hair', 'stiff', 'Hair stiffness'], ['hair', 'wind', 'Aura wind'],
+  ['fx', 'punch', 'Camera punch'], ['fx', 'camtilt', 'Camera tilt'], ['fx', 'shake', 'Shake'], ['fx', 'aura', 'Aura pulse'],
+  ['fx', 'flash', 'Beat flash'],
   ['fx', 'rgb', 'RGB split'], ['fx', 'blur', 'Impact blur'], ['fx', 'orbs', 'Orb drift'], ['fx', 'glow', 'Orb glow'],
   ['fx', 'sparks', 'Rising sparks'],
   ['sound', 'vol', 'Volume'],
 ].map(([g, id, label, min = 0, max = 100, unit = '%']) => ({g, id, label, min, max, unit}));
 
-const BASE = {bpm: 96, swing: 0, accent: 35, snap: 55, intensity: 60, reach: 35, bounce: 35, lag: 30, sway: 15, breath: 40,
-  hair: 55, stiff: 45, wind: 15, punch: 20, shake: 0, aura: 25, flash: 0, rgb: 0, blur: 0, orbs: 45, glow: 35, sparks: 0,
-  vol: 70, groove: '1', style: 'phonk'};
+const BASE = {bpm: 96, swing: 0, accent: 35, snap: 55, intensity: 60, tilt: 20, reach: 35, bounce: 35, lag: 30, sway: 15, breath: 40,
+  hair: 55, flick: 55, stiff: 45, wind: 15, punch: 20, camtilt: 0, shake: 0, aura: 25, flash: 0, rgb: 0, blur: 0, orbs: 45, glow: 35,
+  sparks: 0, vol: 70, groove: '1', style: 'phonk', grade: 'none'};
 const PRESETS = {
-  chill: {...BASE, bpm: 80, accent: 20, snap: 30, intensity: 42, reach: 22, bounce: 28, lag: 45, sway: 30, breath: 55, hair: 62,
-    stiff: 30, wind: 25, punch: 8, aura: 18, orbs: 60, glow: 30, style: 'boombap'},
+  chill: {...BASE, bpm: 80, accent: 20, snap: 30, intensity: 42, tilt: 10, reach: 22, bounce: 28, lag: 45, sway: 30, breath: 55, hair: 62,
+    flick: 45, stiff: 30, wind: 25, punch: 8, aura: 18, orbs: 60, glow: 30, style: 'boombap'},
   groove: {...BASE},
-  hype: {...BASE, bpm: 140, accent: 50, snap: 75, intensity: 75, reach: 45, bounce: 50, lag: 20, sway: 10, hair: 70, stiff: 50,
-    wind: 30, punch: 45, shake: 20, aura: 55, flash: 16, rgb: 25, blur: 25, orbs: 55, glow: 60, sparks: 45},
-  headbang: {...BASE, bpm: 168, accent: 60, snap: 92, intensity: 100, reach: 70, bounce: 75, lag: 15, sway: 0, breath: 0, hair: 90,
-    stiff: 55, wind: 40, punch: 65, shake: 45, aura: 80, flash: 30, rgb: 45, blur: 45, orbs: 70, glow: 80, sparks: 80, groove: '2'},
-  pure: {...BASE, accent: 25, bounce: 25, sway: 0, breath: 0, wind: 0, punch: 0, shake: 0, aura: 0, flash: 0, rgb: 0, blur: 0,
-    orbs: 0, glow: 0, sparks: 0},
+  hype: {...BASE, bpm: 140, accent: 50, snap: 75, intensity: 75, tilt: 35, reach: 45, bounce: 50, lag: 20, sway: 10, hair: 70, flick: 70,
+    stiff: 50, wind: 30, punch: 45, camtilt: 25, shake: 20, aura: 55, flash: 16, rgb: 25, blur: 25, orbs: 55, glow: 60, sparks: 45},
+  headbang: {...BASE, bpm: 168, accent: 60, snap: 92, intensity: 100, tilt: 45, reach: 70, bounce: 75, lag: 15, sway: 0, breath: 0, hair: 90,
+    flick: 90, stiff: 55, wind: 40, punch: 65, camtilt: 40, shake: 45, aura: 80, flash: 30, rgb: 45, blur: 45, orbs: 70, glow: 80, sparks: 80,
+    groove: '2'},
+  edit: {...BASE, bpm: 128, accent: 55, snap: 88, intensity: 85, tilt: 70, reach: 40, bounce: 55, lag: 18, sway: 0, breath: 20, hair: 75,
+    flick: 80, stiff: 50, wind: 30, punch: 70, camtilt: 70, shake: 25, aura: 45, flash: 22, rgb: 20, blur: 20, orbs: 60, glow: 65, sparks: 35,
+    grade: 'cycle'},
+  pure: {...BASE, accent: 25, tilt: 0, bounce: 25, sway: 0, breath: 0, wind: 0, punch: 0, camtilt: 0, shake: 0, aura: 0, flash: 0, rgb: 0,
+    blur: 0, orbs: 0, glow: 0, sparks: 0},
 };
-const PRESET_NAMES = {chill: 'Chill', groove: 'Groove', hype: 'Hype', headbang: 'Headbang', pure: 'Pure'};
+const PRESET_NAMES = {chill: 'Chill', groove: 'Groove', hype: 'Hype', headbang: 'Headbang', edit: 'Phonk edit', pure: 'Pure'};
 
-const state = {preset: 'groove', p: {...PRESETS.groove}};
+const state = {preset: 'groove', p: {...PRESETS.groove}, layers: {bg: true, fig: true, glow: true, orbs: true}};
 const STORE = 'headbop-studio-v1';
 
 /* ------------------------------------------------------------ controls */
@@ -203,14 +223,19 @@ function showAll() {
   for (const p of PARAMS) showParam(p.id);
   $('groove').value = state.p.groove;
   $('style').value = state.p.style;
+  $('grade').value = state.p.grade;
+  for (const k of LAYERS) $('ly-' + k).checked = state.layers[k];
   for (const b of document.querySelectorAll('[data-preset]')) b.setAttribute('aria-pressed', String(b.dataset.preset === state.preset));
   showBpm();
 }
 let saveTimer = 0;
+function saveNow() { clearTimeout(saveTimer); saveTimer = 0; try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) { /* storage unavailable */ } }
 function persist() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) { /* storage unavailable */ } }, 250);
+  saveTimer = setTimeout(saveNow, 250);
 }
+// a change made just before the tab closes still gets saved
+addEventListener('pagehide', () => { if (saveTimer) saveNow(); });
 function setParam(id, v, byUser) {
   const prev = state.p[id];
   state.p[id] = v;
@@ -229,6 +254,9 @@ for (const p of PARAMS) {
 }
 $('groove').addEventListener('change', e => setParam('groove', e.target.value, true));
 $('style').addEventListener('change', e => setParam('style', e.target.value, true));
+$('grade').addEventListener('change', e => setParam('grade', e.target.value, true));
+const LAYERS = ['bg', 'fig', 'glow', 'orbs'];
+for (const k of LAYERS) $('ly-' + k).addEventListener('change', e => { state.layers[k] = e.target.checked; persist(); });
 function applyPreset(name) {
   const keepVol = state.p.vol;
   state.preset = name;
@@ -241,14 +269,18 @@ $('presets').addEventListener('click', e => {
   const b = e.target.closest('[data-preset]');
   if (b) applyPreset(b.dataset.preset);
 });
-$('reset').addEventListener('click', () => applyPreset(PRESETS[state.preset] ? state.preset : 'groove'));
+$('reset').addEventListener('click', () => {
+  for (const k of LAYERS) state.layers[k] = true;
+  applyPreset(PRESETS[state.preset] ? state.preset : 'groove');
+});
 $('randomize').addEventListener('click', () => {
   const r = (a, b) => Math.round(a + Math.random() * (b - a));
   const p = state.p;
-  Object.assign(p, {bpm: r(78, 170), swing: r(0, 45), accent: r(10, 70), snap: r(25, 95), intensity: r(40, 95), reach: r(10, 70),
-    bounce: r(15, 70), lag: r(5, 60), sway: r(0, 40), hair: r(35, 95), stiff: r(15, 75), wind: r(0, 50), punch: r(0, 60),
-    shake: r(0, 35), aura: r(0, 80), flash: r(0, 25), rgb: r(0, 40), blur: r(0, 40), orbs: r(20, 80), glow: r(10, 80), sparks: r(0, 70),
-    groove: ['1', '1', '2', '0.5'][r(0, 3)], style: ['phonk', 'boombap', 'house'][r(0, 2)]});
+  Object.assign(p, {bpm: r(78, 170), swing: r(0, 45), accent: r(10, 70), snap: r(25, 95), intensity: r(40, 95), tilt: r(0, 70),
+    reach: r(10, 70), bounce: r(15, 70), lag: r(5, 60), sway: r(0, 40), hair: r(35, 95), flick: r(30, 95), stiff: r(15, 75), wind: r(0, 50),
+    punch: r(0, 60), camtilt: r(0, 60), shake: r(0, 35), aura: r(0, 80), flash: r(0, 25), rgb: r(0, 40), blur: r(0, 40), orbs: r(20, 80),
+    glow: r(10, 80), sparks: r(0, 70), groove: ['1', '1', '2', '0.5'][r(0, 3)], style: ['phonk', 'boombap', 'house'][r(0, 2)],
+    grade: ['none', 'none', 'crimson', 'gold', 'ice', 'violet', 'mono', 'cycle'][r(0, 7)]});
   state.preset = 'custom';
   clock.setBpm(p.bpm);
   showAll();
@@ -571,30 +603,41 @@ function analyzeTempo(buf) {
 const canvas = $('gl'), rigCanvas = $('rigview'), rigCtx = rigCanvas.getContext('2d');
 const gl = canvas.getContext('webgl', {alpha: false, antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: false});
 const HP = '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n';
+const MAXS = 24;   // hair-spike bones the shader can hold
 const VS_MESH = `
-attribute vec2 aPos; attribute vec4 aW;
-uniform mat3 uRoot, uSpine, uHead, uHair, uCam;
+attribute vec2 aPos; attribute vec4 aW; attribute vec2 aSpk;
+uniform mat3 uRoot, uSpine, uHead, uHair, uCam, uPart;
 uniform float uWind, uTime;
+uniform vec3 uSpikes[${MAXS}];
 varying vec2 vUv;
 vec2 wind(vec2 p, float t) {
   return vec2(sin(p.x * 0.021 + t * 2.1) + 0.6 * sin(p.y * 0.034 - t * 2.9 + p.x * 0.01),
               cos(p.y * 0.019 + t * 1.7) + 0.6 * cos(p.x * 0.028 + t * 3.3));
 }
 void main() {
-  vec3 p = vec3(aPos, 1.0);
+  // a hair spike first bends about its own root (written so a zero angle leaves the vertex untouched)
+  vec2 r = aPos;
+  float sw = aSpk.y / 255.0;
+  if (sw > 0.0) {
+    vec3 s = uSpikes[int(aSpk.x + 0.5) - 1];
+    float a = s.z * sw;
+    vec2 d = aPos - s.xy;
+    float c = cos(a) - 1.0, sn = sin(a);
+    r = aPos + vec2(c * d.x - sn * d.y, sn * d.x + c * d.y);
+  }
+  vec3 p = vec3(r, 1.0);
   float wh = aW.y, wr = aW.z;
   vec2 q = (1.0 - wh) * (1.0 - aW.x) * (uRoot * p).xy + (1.0 - wh) * aW.x * (uSpine * p).xy
          + (wh - wr) * (uHead * p).xy + wr * (uHair * p).xy;
   q += wr * uWind * wind(aPos, uTime);
+  q = (uPart * vec3(q, 1.0)).xy;
   vUv = aPos / ${IMG}.0;
   gl_Position = vec4((uCam * vec3(q, 1.0)).xy, 0.0, 1.0);
 }`;
 // The figure is sampled with a Catmull-Rom filter (9 bilinear taps) so the ink lines stay
 // crisp while the mesh moves them by fractions of a pixel. At texel centres the weights
 // are exactly 0/1/0/0, so the rest pose still reproduces the source pixels.
-const FS_FIG = HP + `
-uniform sampler2D uFig, uHalo;
-varying vec2 vUv;
+const CATMULL = `
 const vec2 TS = vec2(${IMG}.0);
 vec4 catmullRom(sampler2D tex, vec2 uv) {
   vec2 sp = uv * TS;
@@ -606,15 +649,38 @@ vec4 catmullRom(sampler2D tex, vec2 uv) {
   vec2 w3 = f * f * (-0.5 + 0.5 * f);
   vec2 w12 = w1 + w2;
   vec2 a = (t1 - 1.0) / TS, b = (t1 + w2 / w12) / TS, c = (t1 + 2.0) / TS;
-  return (texture2D(tex, vec2(a.x, a.y)) * w0.x + texture2D(tex, vec2(b.x, a.y)) * w12.x + texture2D(tex, vec2(c.x, a.y)) * w3.x) * w0.y
-       + (texture2D(tex, vec2(a.x, b.y)) * w0.x + texture2D(tex, vec2(b.x, b.y)) * w12.x + texture2D(tex, vec2(c.x, b.y)) * w3.x) * w12.y
-       + (texture2D(tex, vec2(a.x, c.y)) * w0.x + texture2D(tex, vec2(b.x, c.y)) * w12.x + texture2D(tex, vec2(c.x, c.y)) * w3.x) * w3.y;
-}
+  vec4 f4 = (texture2D(tex, vec2(a.x, a.y)) * w0.x + texture2D(tex, vec2(b.x, a.y)) * w12.x + texture2D(tex, vec2(c.x, a.y)) * w3.x) * w0.y
+          + (texture2D(tex, vec2(a.x, b.y)) * w0.x + texture2D(tex, vec2(b.x, b.y)) * w12.x + texture2D(tex, vec2(c.x, b.y)) * w3.x) * w12.y
+          + (texture2D(tex, vec2(a.x, c.y)) * w0.x + texture2D(tex, vec2(b.x, c.y)) * w12.x + texture2D(tex, vec2(c.x, c.y)) * w3.x) * w3.y;
+  f4.a = clamp(f4.a, 0.0, 1.0);
+  f4.rgb = clamp(f4.rgb, 0.0, f4.a);
+  return f4;
+}`;
+const FS_FIG = HP + CATMULL + `
+uniform sampler2D uFig, uHalo;
+uniform float uHaloK, uFigK;
+varying vec2 vUv;
 void main() {
-  vec4 f = catmullRom(uFig, vUv);
-  f.a = clamp(f.a, 0.0, 1.0);
-  f.rgb = clamp(f.rgb, 0.0, f.a);
-  gl_FragColor = vec4(f.rgb + texture2D(uHalo, vUv).rgb, f.a);
+  vec4 f = catmullRom(uFig, vUv) * uFigK;
+  gl_FragColor = vec4(f.rgb + uHaloK * texture2D(uHalo, vUv).rgb, f.a);
+}`;
+// one piece of the breakdown view: only the pixels of piece uId, with a light rim on the cut edges
+const FS_PART = HP + CATMULL + `
+uniform sampler2D uFig, uHalo, uParts;
+uniform float uId, uRim, uHaloK, uFigK;
+varying vec2 vUv;
+float pid(vec2 uv) { return floor(texture2D(uParts, uv).r * 255.0 + 0.5); }
+float cut(vec2 uv) { float n = pid(uv); return step(0.5, n) * step(0.5, abs(n - uId)); }
+void main() {
+  if (abs(pid(vUv) - uId) > 0.5) discard;
+  vec4 f = catmullRom(uFig, vUv) * uFigK;
+  vec3 col = f.rgb + uHaloK * texture2D(uHalo, vUv).rgb;
+  if (uRim > 0.0) {
+    float o = 1.6 / ${IMG}.0;
+    float e = cut(vUv + vec2(o, 0.0)) + cut(vUv - vec2(o, 0.0)) + cut(vUv + vec2(0.0, o)) + cut(vUv - vec2(0.0, o));
+    col += uRim * min(e, 1.0) * f.a * vec3(0.55, 0.86, 1.0);
+  }
+  gl_FragColor = vec4(col, f.a);
 }`;
 const FS_AURA = HP + `
 uniform sampler2D uAura;
@@ -631,8 +697,12 @@ const VS_PLATE = `
 attribute vec2 aPos; uniform mat3 uCam; varying vec2 vUv;
 void main() { vUv = aPos / ${IMG}.0; gl_Position = vec4((uCam * vec3(aPos, 1.0)).xy, 0.0, 1.0); }`;
 const FS_PLATE = HP + `
-uniform sampler2D uPlate; varying vec2 vUv;
-void main() { gl_FragColor = vec4(texture2D(uPlate, vUv).rgb, 1.0); }`;
+uniform sampler2D uPlate; uniform float uDim; varying vec2 vUv;
+void main() {
+  vec3 c = texture2D(uPlate, vUv).rgb;
+  if (uDim > 0.0) c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(0.42, 0.46, 0.54), uDim);
+  gl_FragColor = vec4(c, 1.0);
+}`;
 const VS_SPRITE = `
 attribute vec2 aPos; attribute vec2 aUv; attribute float aK;
 uniform mat3 uCam; varying vec2 vUv; varying float vK;
@@ -645,7 +715,8 @@ attribute vec2 aPos; varying vec2 vUv;
 void main() { vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }`;
 const FS_POST = HP + `
 uniform sampler2D uScene;
-uniform float uRgb, uBlur, uFlash;
+uniform float uRgb, uBlur, uFlash, uGrade;
+uniform vec3 uSh, uMd, uHi;
 uniform vec2 uC;
 varying vec2 vUv;
 void main() {
@@ -660,6 +731,11 @@ void main() {
     vec2 o = d * uRgb * 0.02;
     col.r = mix(col.r, texture2D(uScene, vUv + o).r, 0.9);
     col.b = mix(col.b, texture2D(uScene, vUv - o).b, 0.9);
+  }
+  if (uGrade > 0.0) {
+    float l = clamp(dot(col, vec3(0.299, 0.587, 0.114)), 0.0, 1.0);
+    vec3 g = l < 0.5 ? mix(uSh, uMd, l * 2.0) : mix(uMd, uHi, l * 2.0 - 1.0);
+    col = mix(col, g, uGrade);
   }
   gl_FragColor = vec4(col + uFlash * vec3(0.86, 0.93, 1.0), 1.0);
 }`;
@@ -680,14 +756,15 @@ function program(vs, fs) {
   for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i++) { const n = gl.getActiveAttrib(p, i).name; a[n] = gl.getAttribLocation(p, n); }
   return {p, u, a};
 }
-function texture(src, premultiply) {
+function texture(src, premultiply, nearest) {
   const t = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, t);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, !!premultiply);
   gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  const f = nearest ? gl.NEAREST : gl.LINEAR;
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   return t;
@@ -750,21 +827,22 @@ async function load() {
     $('loadbar').style.width = `${Math.min(100, got / total * 100)}%`;
     $('loadtxt').textContent = `${Math.round(got / 1024)} KB of ${Math.round(total / 1024)} KB`;
   };
-  const names = ['figure.webp', 'plate.webp', 'halo.webp', 'aura.webp', 'orbs.webp', 'rig.png'];
+  const names = ['figure.webp', 'plate.webp', 'halo.webp', 'aura.webp', 'orbs.webp', 'rig.png', 'spikes.png', 'parts.png'];
   const blobs = await Promise.all(names.map(n => fetchBytes(`assets/${n}`, tick)));
-  const [fig, plate, halo, aura, orbs, rig] = await Promise.all(blobs.map((b, i) => decode(b, i === 0)));
-  return {meta, fig, plate, halo, aura, orbs, rig};
+  const [fig, plate, halo, aura, orbs, rig, spikes, parts] = await Promise.all(blobs.map((b, i) => decode(b, i === 0)));
+  return {meta, fig, plate, halo, aura, orbs, rig, spikes, parts};
 }
 
 function buildGL(L) {
   const {meta} = L;
   const N = meta.grid.n, STEP = meta.grid.step, O = meta.grid.origin;
-  const rigPx = pixels(L.rig);
-  const pos = new Float32Array(N * N * 2), w = new Uint8Array(N * N * 4);
+  const rigPx = pixels(L.rig), spkPx = pixels(L.spikes);
+  const pos = new Float32Array(N * N * 2), w = new Uint8Array(N * N * 4), spk = new Uint8Array(N * N * 2);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const k = j * N + i;
     pos[2 * k] = O + i * STEP; pos[2 * k + 1] = O + j * STEP;
     w[4 * k] = rigPx[4 * k]; w[4 * k + 1] = rigPx[4 * k + 1]; w[4 * k + 2] = rigPx[4 * k + 2];
+    spk[2 * k] = spkPx[4 * k]; spk[2 * k + 1] = spkPx[4 * k + 1];
   }
   const idx = new Uint16Array((N - 1) * (N - 1) * 6);
   let n = 0;
@@ -774,25 +852,49 @@ function buildGL(L) {
   }
   const buf = (target, data) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); return b; };
   const E = IMG + 48, S0 = -48;
+  // breakdown pieces: the mesh cells that touch each piece, so a piece is drawn with its own few triangles
+  const partPx = pixels(L.parts), nPieces = meta.pieces.reduce((m, p) => Math.max(m, p.id), 0);
+  const lists = Array.from({length: nPieces + 1}, () => []);
+  const seen = new Uint8Array(nPieces + 1);
+  for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) {
+    const x0 = O + i * STEP, y0 = O + j * STEP;
+    if (x0 + STEP < 0 || y0 + STEP < 0 || x0 >= IMG || y0 >= IMG) continue;
+    seen.fill(0);
+    for (let y = Math.max(0, y0); y <= Math.min(IMG - 1, y0 + STEP); y++) {
+      for (let x = Math.max(0, x0); x <= Math.min(IMG - 1, x0 + STEP); x++) {
+        const id = partPx[(y * IMG + x) * 4];
+        if (id && id <= nPieces && !seen[id]) { seen[id] = 1; const a = j * N + i; lists[id].push(a, a + 1, a + N, a + 1, a + N + 1, a + N); }
+      }
+    }
+  }
+  const pieceIdx = new Uint16Array(lists.reduce((n, l) => n + l.length, 0));
+  const pieceRange = [];
+  let off = 0;
+  lists.forEach((l, id) => { pieceIdx.set(l, off); pieceRange[id] = [off, l.length]; off += l.length; });
   const res = {
-    meta, N, STEP, O, w,
+    meta, N, STEP, O, w, spk,
     progMesh: program(VS_MESH, FS_FIG), progAura: program(VS_MESH, FS_AURA), progPlate: program(VS_PLATE, FS_PLATE),
-    progSprite: program(VS_SPRITE, FS_SPRITE), progPost: program(VS_POST, FS_POST),
-    pos: buf(gl.ARRAY_BUFFER, pos), wts: buf(gl.ARRAY_BUFFER, w), idx: buf(gl.ELEMENT_ARRAY_BUFFER, idx), count: idx.length,
+    progSprite: program(VS_SPRITE, FS_SPRITE), progPost: program(VS_POST, FS_POST), progPart: program(VS_MESH, FS_PART),
+    pos: buf(gl.ARRAY_BUFFER, pos), wts: buf(gl.ARRAY_BUFFER, w), spkBuf: buf(gl.ARRAY_BUFFER, spk),
+    idx: buf(gl.ELEMENT_ARRAY_BUFFER, idx), count: idx.length,
+    pieceIdx: buf(gl.ELEMENT_ARRAY_BUFFER, pieceIdx), pieceRange,
     quad: buf(gl.ARRAY_BUFFER, new Float32Array([S0, S0, E, S0, S0, E, E, S0, E, E, S0, E])),
     full: buf(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3])),
     sprites: gl.createBuffer(),
     tFig: texture(L.fig, true), tPlate: texture(L.plate), tHalo: texture(L.halo), tAura: texture(L.aura), tOrbs: texture(L.orbs),
+    tParts: texture(L.parts, false, true),
     fbo: null, fboTex: null, fw: 0, fh: 0,
   };
-  // which grid vertices sit on the figure (for the rig overlay)
-  const figPx = pixels(L.fig);
-  res.inside = new Uint8Array(N * N);
-  for (let k = 0; k < N * N; k++) {
-    const x = clamp(Math.round(pos[2 * k]), 0, IMG - 1), y = clamp(Math.round(pos[2 * k + 1]), 0, IMG - 1);
-    res.inside[k] = figPx[(y * IMG + x) * 4 + 3] > 0 ? 1 : 0;
+  res.spikeC = spikeConsts(meta);
+  // the drawn mesh: each vertex keeps the weights of the grid at its spot
+  const dm = meta.dmesh, nv = dm.pts.length / 2;
+  res.dm = {pts: Float32Array.from(dm.pts), edges: Uint16Array.from(dm.edges), outline: dm.outline,
+    wts: new Float32Array(5 * nv), grp: new Uint8Array(nv), scr: new Float32Array(2 * nv)};
+  for (let i = 0; i < nv; i++) {
+    const gw = gridWeights(dm.pts[2 * i], dm.pts[2 * i + 1], res);
+    res.dm.wts.set(gw, 5 * i);
+    res.dm.grp[i] = gw[2] > 0.35 ? 0 : gw[1] > 0.5 ? 1 : 2;
   }
-  res.pos32 = pos;
   // the brightest orb sprite doubles as the rising-spark sprite
   const atl = pixels(L.orbs), aw = meta.atlas[0];
   let bestI = 0, bestS = -1;
@@ -820,11 +922,28 @@ function ensureTarget(w, h) {
 }
 
 /* ------------------------------------------------------------ simulation */
-const S = {head: {x: 0, v: 0}, reach: {x: 0, v: 0}, hair: {x: 0, v: 0}, hairR: {x: 0, v: 0}, body: {x: 0, v: 0}};
+const S = {head: {x: 0, v: 0}, reach: {x: 0, v: 0}, hair: {x: 0, v: 0}, hairR: {x: 0, v: 0}, body: {x: 0, v: 0},
+  tilt: {x: 0, v: 0}, tiltH: {x: 0, v: 0}, roll: {x: 0, v: 0}, spk: [], lastHV: 0, lastRV: 0};
 const drag = {on: false, start: 0, angle: 0, moved: false};
 function spring(s, target, w, z, h) { s.v += (w * w * (target - s.x) - 2 * z * w * s.v) * h; s.x += s.v * h; }
 const sparks = [];
 let simTime = 0;
+const HEAD_C = [225, 190];          // centre of the head mass: the head tilts about it
+
+// each hair spike is a stiff rod on a spring, pinned at its root on the moving hair:
+// it is flung by the root's acceleration (and the hair's spin) and rings at its own pitch
+function spikeConsts(meta) {
+  const hp = meta.bones.head.pivot, fw = meta.bones.head.forward;
+  return meta.spikes.map(s => {
+    const dx = s.tip[0] - s.base[0], dy = s.tip[1] - s.base[1], L = Math.hypot(dx, dy) || 1;
+    const d = [dx / L, dy / L], n = [-d[1], d[0]];
+    const w = TAU * s.f;
+    return {base: s.base, tip: s.tip, L, w, z: s.z,
+      kRot: 1 + 1.5 * ((s.base[0] - hp[0]) * d[0] + (s.base[1] - hp[1]) * d[1]) / L,
+      kReach: 1.5 * (fw[0] * n[0] + fw[1] * n[1]) / L, kBody: 1.5 * n[1] / L};
+  });
+}
+function hitSign(h) { const i = Math.round(h / (+state.p.groove)); return ((i % 2) + 2) % 2 ? -1 : 1; }
 
 function simulate(dt, b) {
   const P = state.p, snap = P.snap / 100;
@@ -838,15 +957,40 @@ function simulate(dt, b) {
   const wHair = TAU * (1.1 + 4.4 * P.stiff / 100), zHair = 0.14 + 0.32 * P.stiff / 100;
   const headT = -n * (P.intensity / 100) * 12 * DEG + drag.angle;
   const reachT = n * (P.reach / 100) * 11;
+  // head tilt swaps sides on every other hit
+  const tiltT = nodCurve(H.x, snap, hitSign(H.hp), hitSign(H.hn)) * (P.tilt / 100) * 8 * DEG;
+  // camera roll kicks to alternate sides on the hits and settles
+  const since = H.x * cycle;
+  const rollT = hitSign(H.hp) * Math.exp(-since / 0.22) * (P.camtilt / 100) * 4.5 * DEG;
+  const kh = 1.9 * P.hair / 100, bounce = P.bounce / 100;
+  const flick = 0.4 * P.flick / 100, sk = 0.75 + 0.6 * P.stiff / 100;
+  const hv = () => S.head.v + (S.hair.v - S.head.v) * kh;     // spin of the hair cap
+  const rv = () => S.reach.v + (S.hairR.v - S.reach.v) * kh;
+  const SC = R.spikeC;
+  while (S.spk.length < SC.length) S.spk.push({x: 0, v: 0});
+  // a poke changes the head's speed between frames: pass that kick on to the spikes
+  const dH = hv() - S.lastHV, dR = rv() - S.lastRV;
+  if (dt > 0) SC.forEach((c, i) => { S.spk[i].v -= flick * (dH * c.kRot + dR * c.kReach); });
   const steps = Math.min(60, Math.ceil(dt * 480));
   const h = dt / Math.max(1, steps);
   for (let i = 0; i < steps; i++) {
+    const h0 = hv(), r0 = rv(), b0 = S.body.v;
     spring(S.head, headT, wHead, 0.55, h);
     spring(S.reach, reachT, wHead, 0.6, h);
     spring(S.hair, S.head.x, wHair, zHair, h);
     spring(S.hairR, S.reach.x, wHair, zHair, h);
     spring(S.body, nb, wBody, 0.5, h);
+    spring(S.tilt, tiltT, wHead, 0.55, h);
+    spring(S.tiltH, S.tilt.x, wHair, zHair, h);
+    spring(S.roll, rollT, TAU * 7, 0.5, h);
+    const aPhi = (hv() - h0) / h, aR = (rv() - r0) / h, aB = (S.body.v - b0) / h * bounce * 5;
+    for (let k = 0; k < SC.length; k++) {
+      const c = SC[k], st = S.spk[k], w = c.w * sk;
+      st.v += (-w * w * st.x - 2 * c.z * w * st.v - flick * (aPhi * c.kRot + aR * c.kReach + aB * c.kBody)) * h;
+      st.x = clamp(st.x + st.v * h, -1, 1);
+    }
   }
+  S.lastHV = hv(); S.lastRV = rv();
   // rising sparks
   const want = Math.round(P.sparks / 100 * 70);
   while (sparks.length < want) sparks.push(newSpark(true));
@@ -864,34 +1008,127 @@ function newSpark(scatter) {
     front: Math.random() < 0.6};
 }
 
+const GRADES = {
+  crimson: [[0.07, 0.0, 0.02], [0.66, 0.09, 0.1], [1.0, 0.86, 0.8], 0.88],
+  gold: [[0.06, 0.03, 0.0], [0.64, 0.43, 0.13], [1.0, 0.95, 0.8], 0.85],
+  ice: [[0.0, 0.03, 0.08], [0.25, 0.5, 0.74], [0.88, 0.97, 1.0], 0.85],
+  violet: [[0.05, 0.0, 0.09], [0.46, 0.2, 0.66], [0.96, 0.88, 1.0], 0.85],
+  mono: [[0, 0, 0], [0.5, 0.5, 0.5], [1, 1, 1], 1.0],
+};
+const CYCLE = ['none', 'crimson', 'ice', 'gold'];
+function gradeFor(b) {
+  let g = state.p.grade;
+  if (g === 'cycle') g = CYCLE[((Math.floor(b / 8) % CYCLE.length) + CYCLE.length) % CYCLE.length];
+  return GRADES[g] || null;
+}
+
+function spikeUniforms(angles) {
+  const out = new Float32Array(MAXS * 3);
+  R.spikeC.forEach((c, i) => { if (i < MAXS) { out[3 * i] = c.base[0]; out[3 * i + 1] = c.base[1]; out[3 * i + 2] = angles ? angles[i] : 0; } });
+  return out;
+}
+
 function pose(b, tSec, info, rest) {
   const P = state.p, meta = R.meta, hp = meta.bones.head.pivot, sp = meta.bones.spine.pivot, rp = meta.bones.root.pivot, fw = meta.bones.head.forward;
-  if (rest) return {root: ID, spine: ID, head: ID, hair: ID, cam: TO_CLIP, camImg: ID, wind: 0, aura: 0, rgb: 0, blur: 0, flash: 0, env: 0, rest: true};
+  if (rest) return {root: ID, spine: ID, head: ID, hair: ID, cam: TO_CLIP, camImg: ID, wind: 0, aura: 0, rgb: 0, blur: 0, flash: 0, env: 0,
+    spk: spikeUniforms(null), grade: null, dim: 0, rest: true};
   const sway = (P.sway / 100) * 0.6 * DEG * Math.sin(Math.PI * b);
   const root = Mx.about(rp[0], rp[1], Mx.R(sway));
   const breath = 1 + (P.breath / 100) * 0.008 * Math.sin(TAU * tSec / 3.6);
   const bounce = P.bounce / 100;
   const spineL = Mx.mul(Mx.T(0, S.body.x * bounce * 5), Mx.mul(Mx.about(sp[0], sp[1], Mx.R(-S.body.x * bounce * 2 * DEG)), Mx.about(540, 380, Mx.S(breath))));
   const spine = Mx.mul(root, spineL);
-  const headL = (th, r) => Mx.mul(Mx.T(fw[0] * r, fw[1] * r), Mx.about(hp[0], hp[1], Mx.R(th)));
+  const headL = (th, r, tl) => Mx.mul(Mx.T(fw[0] * r, fw[1] * r), Mx.mul(Mx.about(hp[0], hp[1], Mx.R(th)), Mx.about(HEAD_C[0], HEAD_C[1], Mx.R(tl))));
   const k = 1.9 * P.hair / 100;
-  const head = Mx.mul(spine, headL(S.head.x, S.reach.x));
-  const hair = Mx.mul(spine, headL(S.head.x + (S.hair.x - S.head.x) * k, S.reach.x + (S.hairR.x - S.reach.x) * k));
-  // camera
+  const head = Mx.mul(spine, headL(S.head.x, S.reach.x, S.tilt.x));
+  const hair = Mx.mul(spine, headL(S.head.x + (S.hair.x - S.head.x) * k, S.reach.x + (S.hairR.x - S.reach.x) * k,
+    S.tilt.x + (S.tiltH.x - S.tilt.x) * k));
+  // each spike: its spring angle, softly limited (fast hard bops whip the hair hard), plus a
+  // little flutter in the aura wind
+  const wf = (P.wind / 100) * 0.05, lim = (4 + 10 * P.flick / 100) * DEG;
+  const spk = spikeUniforms(R.spikeC.map((c, i) =>
+    lim * Math.tanh((S.spk[i] ? S.spk[i].x : 0) / lim) + wf * Math.sin(tSec * (1.7 + 0.23 * i) + 1.3 * i)));
+  // camera: punch zoom, shake, alternating roll (zoomed just enough to keep the corners covered)
   const since = info.H.x * info.cycle;
   const env = Math.exp(-since / 0.16) * hitAmp(info.H.hp) / (1 + 0.45 * P.accent / 100);
-  const z = 1 + (P.punch / 100) * 0.075 * env + (P.shake / 100) * 0.025 * env;
+  const z = 1 + (P.punch / 100) * 0.1 * env + (P.shake / 100) * 0.025 * env;
   const c = [340, 300];
   let tx = (P.shake / 100) * 11 * env * Math.sin(tSec * 61.3) * Math.cos(tSec * 23.7);
   let ty = (P.shake / 100) * 11 * env * Math.sin(tSec * 47.9 + 1.3);
   tx = clamp(tx, -(IMG - c[0]) * (z - 1), c[0] * (z - 1));
   ty = clamp(ty, -(IMG - c[1]) * (z - 1), c[1] * (z - 1));
-  const camImg = Mx.mul(Mx.T(c[0] + tx, c[1] + ty), Mx.mul(Mx.S(z), Mx.T(-c[0], -c[1])));
+  let camImg = Mx.mul(Mx.T(c[0] + tx, c[1] + ty), Mx.mul(Mx.S(z), Mx.T(-c[0], -c[1])));
+  const roll = S.roll.x;
+  if (Math.abs(roll) > 1e-5) camImg = Mx.mul(Mx.about(IMG / 2, IMG / 2, Mx.mul(Mx.R(roll), Mx.S(Math.cos(roll) + Math.abs(Math.sin(roll))))), camImg);
   return {
-    root, spine, head, hair, camImg, cam: Mx.mul(TO_CLIP, camImg), wind: (P.wind / 100) * 4.5, env,
+    root, spine, head, hair, camImg, cam: Mx.mul(TO_CLIP, camImg), wind: (P.wind / 100) * 4.5, env, spk,
     aura: (P.aura / 100) * env, rgb: (P.rgb / 100) * env, blur: (P.blur / 100) * env,
-    flash: (P.flash / 100) * 0.3 * Math.exp(-since / 0.07),
+    flash: (P.flash / 100) * 0.3 * Math.exp(-since / 0.07), grade: gradeFor(b), dim: 0,
   };
+}
+
+/* ------------------------------------------------------------ breakdown */
+// A 7.8 s tour of the rig: the pieces fly apart and snap back, then the mesh is drawn
+// over the moving figure, then the bones, then it carries on bopping.
+const bd = {on: false, t: 0, frozen: false};
+const BD_LEN = 7.8;
+const sm = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+const hash = (i, n) => { const v = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
+function outBack(u) { const c = 1.9; return 1 + (c + 1) * Math.pow(u - 1, 3) + c * Math.pow(u - 1, 2); }
+function inOut(u) { return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; }
+const BD_STEPS = [[0, 'Layers'], [3.1, 'Mesh'], [5.2, 'Bones'], [7.1, 'Bop']];
+function bdLook(t) {
+  const fade = 1 - sm(7.1, 7.6, t);
+  const step = BD_STEPS.reduce((k, s, i) => (t >= s[0] ? i : k), 0);
+  const s0 = BD_STEPS[step][0], s1 = step + 1 < BD_STEPS.length ? BD_STEPS[step + 1][0] : BD_LEN;
+  return {
+    m: 1 - sm(0, 0.35, t) * (1 - sm(3.0, 3.6, t)),          // how much of the live bop shows
+    dim: 0.7 * sm(0.15, 0.6, t) * (1 - sm(2.9, 3.4, t)),
+    mesh: sm(3.2, 3.5, t) * (1 - 0.65 * sm(5.2, 5.6, t)) * fade,
+    sweep: sm(3.2, 4.1, t),
+    points: sm(3.8, 4.2, t) * fade,
+    bones: sm(5.2, 5.6, t) * fade,
+    caption: {text: BD_STEPS[step][1], n: step + 1, a: sm(s0, s0 + 0.25, t) * (1 - sm(s1 - 0.25, s1, t))},
+  };
+}
+function pieceXform(pc, t) {
+  const i = pc.id, kind = pc.kind;
+  const s0 = 0.22 + 0.25 * hash(i, 4), r0 = 2.15 + 0.35 * hash(i, 5);
+  const e = outBack(clamp((t - s0) / 0.75, 0, 1)) * (1 - inOut(clamp((t - r0) / 0.6, 0, 1)));
+  if (Math.abs(e) < 1e-4) return null;
+  const C0 = [420, 400];
+  let dx = pc.c[0] - C0[0], dy = pc.c[1] - C0[1];
+  const a = Math.atan2(dy, dx) + (hash(i, 6) - 0.5) * 0.6, L = Math.hypot(dx, dy);
+  const dist = (kind === 'spike' ? 62 : kind === 'head' ? 40 : 30 + 0.12 * L) + 40 * hash(i, 1);
+  dx = Math.cos(a) * dist; dy = Math.sin(a) * dist;
+  const fl = 5 * Math.sin(t * (1.3 + hash(i, 7)) + i), fl2 = 5 * Math.cos(t * (1.1 + hash(i, 8)) + 2 * i);
+  const rot = (hash(i, 2) - 0.5) * 2 * (kind === 'spike' ? 40 : 20) * DEG;
+  const sc = 1 + (hash(i, 3) - 0.35) * 0.12;
+  return Mx.mul(Mx.T(pc.c[0] + (dx + fl) * e, pc.c[1] + (dy + fl2) * e),
+    Mx.mul(Mx.R(rot * e), Mx.mul(Mx.S(1 + (sc - 1) * e), Mx.T(-pc.c[0], -pc.c[1]))));
+}
+const lerpM = (A, B, m) => A.map((v, i) => v + (B[i] - v) * m);
+// fold the breakdown into a pose: calm the rig while it is apart, and list the moving pieces
+function withBreakdown(V, t) {
+  const L = bdLook(t), m = L.m;
+  const out = {...V, look: L};
+  for (const key of ['root', 'spine', 'head', 'hair']) out[key] = lerpM(ID, V[key], m);
+  out.camImg = lerpM(ID, V.camImg, m);
+  out.cam = Mx.mul(TO_CLIP, out.camImg);
+  out.spk = V.spk.map((v, i) => (i % 3 === 2 ? v * m : v));
+  for (const key of ['aura', 'rgb', 'blur', 'flash', 'wind', 'env']) out[key] = V[key] * m;
+  out.dim = L.dim;
+  if (R.meta.pieces.some(pc => pieceXform(pc, t))) {
+    const order = {body: 0, head: 1, spike: 2};
+    out.pieces = R.meta.pieces.slice().sort((a, b) => order[a.kind] - order[b.kind]).map(pc => [pc, pieceXform(pc, t) || ID]);
+    out.rim = 0.9 * sm(0.2, 0.6, t) * (1 - sm(2.3, 2.8, t));
+    out.scatter = sm(0.25, 0.9, t) * (1 - inOut(clamp((t - 2.3) / 0.7, 0, 1)));
+  }
+  return out;
+}
+function compose(b, info, rest) {
+  const V = pose(b, simTime, info, rest);
+  return bd.on && !rest ? withBreakdown(V, bd.t) : V;
 }
 
 function spriteData(V, tSec) {
@@ -911,16 +1148,20 @@ function spriteData(V, tSec) {
       (s.front ? front : back).push(out.splice(0));
     }
   }
-  meta.orbs.forEach((o, i) => {
-    let dx = 0, dy = 0, k = 1;
-    if (!V.rest) {
-      const amp = (P.orbs / 100) * (3 + (i * 7 % 5));
-      dx = amp * Math.sin(tSec * (0.5 + (i % 4) * 0.13) + i * 1.7);
-      dy = amp * 0.8 * Math.cos(tSec * (0.43 + (i % 3) * 0.17) + i * 2.3) - (P.orbs / 100) * 2 * Math.sin(tSec * 0.31 + i);
-      k = 1 + (P.glow / 100) * (0.6 * V.env + 0.22 * Math.sin(tSec * (1.3 + (i % 5) * 0.2) + i));
-    }
-    quad(o.px + dx, o.py + dy, o.size, 1, o, k);
-  });
+  if (state.layers.orbs || V.rest) {
+    const sc = V.scatter || 0;
+    meta.orbs.forEach((o, i) => {
+      let dx = 0, dy = 0, k = 1;
+      if (!V.rest) {
+        const amp = (P.orbs / 100) * (3 + (i * 7 % 5));
+        dx = amp * Math.sin(tSec * (0.5 + (i % 4) * 0.13) + i * 1.7);
+        dy = amp * 0.8 * Math.cos(tSec * (0.43 + (i % 3) * 0.17) + i * 2.3) - (P.orbs / 100) * 2 * Math.sin(tSec * 0.31 + i);
+        k = 1 + (P.glow / 100) * (0.6 * V.env + 0.22 * Math.sin(tSec * (1.3 + (i % 5) * 0.2) + i));
+        if (sc) { dx += (o.x - 420) * 0.4 * sc; dy += (o.y - 400) * 0.4 * sc; k *= 1 + 0.6 * sc; }
+      }
+      quad(o.px + dx, o.py + dy, o.size, 1, o, k);
+    });
+  }
   const orbs = out.splice(0);
   return {back: back.flat(), front: front.flat().concat(orbs)};
 }
@@ -934,12 +1175,17 @@ function bindMesh(pr, V) {
   gl.bindBuffer(gl.ARRAY_BUFFER, R.wts);
   gl.enableVertexAttribArray(pr.a.aW);
   gl.vertexAttribPointer(pr.a.aW, 4, gl.UNSIGNED_BYTE, true, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, R.spkBuf);
+  gl.enableVertexAttribArray(pr.a.aSpk);
+  gl.vertexAttribPointer(pr.a.aSpk, 2, gl.UNSIGNED_BYTE, false, 0, 0);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, R.idx);
   gl.uniformMatrix3fv(pr.u.uRoot, false, Mx.gl(V.root));
   gl.uniformMatrix3fv(pr.u.uSpine, false, Mx.gl(V.spine));
   gl.uniformMatrix3fv(pr.u.uHead, false, Mx.gl(V.head));
   gl.uniformMatrix3fv(pr.u.uHair, false, Mx.gl(V.hair));
   gl.uniformMatrix3fv(pr.u.uCam, false, Mx.gl(V.cam));
+  gl.uniformMatrix3fv(pr.u.uPart, false, Mx.gl(ID));
+  gl.uniform3fv(pr.u['uSpikes[0]'], V.spk);
   gl.uniform1f(pr.u.uWind, V.wind);
   gl.uniform1f(pr.u.uTime, simTime);
 }
@@ -960,26 +1206,31 @@ function drawSprites(data, V) {
   unbindAttribs(pr);
 }
 function render(V, tSec) {
-  const w = canvas.width, h = canvas.height;
+  const w = canvas.width, h = canvas.height, Ly = V.rest ? {bg: true, fig: true, glow: true, orbs: true} : state.layers;
   ensureTarget(w, h);
   gl.bindFramebuffer(gl.FRAMEBUFFER, R.fbo);
   gl.viewport(0, 0, w, h);
   gl.disable(gl.BLEND);
+  gl.clearColor(0.043, 0.051, 0.067, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
   // background plate
   let pr = R.progPlate;
-  gl.useProgram(pr.p);
-  gl.bindBuffer(gl.ARRAY_BUFFER, R.quad);
-  gl.enableVertexAttribArray(pr.a.aPos);
-  gl.vertexAttribPointer(pr.a.aPos, 2, gl.FLOAT, false, 0, 0);
-  gl.uniformMatrix3fv(pr.u.uCam, false, Mx.gl(V.cam));
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R.tPlate); gl.uniform1i(pr.u.uPlate, 0);
-  gl.drawArrays(gl.TRIANGLES, 0, 6);
-  unbindAttribs(pr);
+  if (Ly.bg) {
+    gl.useProgram(pr.p);
+    gl.bindBuffer(gl.ARRAY_BUFFER, R.quad);
+    gl.enableVertexAttribArray(pr.a.aPos);
+    gl.vertexAttribPointer(pr.a.aPos, 2, gl.FLOAT, false, 0, 0);
+    gl.uniformMatrix3fv(pr.u.uCam, false, Mx.gl(V.cam));
+    gl.uniform1f(pr.u.uDim, V.dim || 0);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R.tPlate); gl.uniform1i(pr.u.uPlate, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    unbindAttribs(pr);
+  }
   gl.enable(gl.BLEND);
   const sp = spriteData(V, tSec);
   drawSprites(sp.back, V);
   // aura glow around the silhouette
-  if (V.aura > 0.001) {
+  if (V.aura > 0.001 && !V.pieces && Ly.fig) {
     pr = R.progAura;
     bindMesh(pr, V);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R.tAura); gl.uniform1i(pr.u.uAura, 0);
@@ -990,16 +1241,33 @@ function render(V, tSec) {
     gl.drawElements(gl.TRIANGLES, R.count, gl.UNSIGNED_SHORT, 0);
     unbindAttribs(pr);
   }
-  // the figure itself
-  pr = R.progMesh;
-  bindMesh(pr, V);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R.tFig); gl.uniform1i(pr.u.uFig, 0);
-  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, R.tHalo); gl.uniform1i(pr.u.uHalo, 1);
-  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  gl.drawElements(gl.TRIANGLES, R.count, gl.UNSIGNED_SHORT, 0);
-  unbindAttribs(pr);
+  // the figure itself: whole, or piece by piece while the breakdown has it apart
+  if (Ly.fig || Ly.glow) {
+    pr = V.pieces ? R.progPart : R.progMesh;
+    bindMesh(pr, V);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R.tFig); gl.uniform1i(pr.u.uFig, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, R.tHalo); gl.uniform1i(pr.u.uHalo, 1);
+    gl.uniform1f(pr.u.uHaloK, Ly.glow ? 1 : 0);
+    gl.uniform1f(pr.u.uFigK, Ly.fig ? 1 : 0);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    if (V.pieces) {
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, R.tParts); gl.uniform1i(pr.u.uParts, 2);
+      gl.uniform1f(pr.u.uRim, V.rim || 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, R.pieceIdx);
+      for (const [pc, M] of V.pieces) {
+        const [off, cnt] = R.pieceRange[pc.id] || [0, 0];
+        if (!cnt) continue;
+        gl.uniform1f(pr.u.uId, pc.id);
+        gl.uniformMatrix3fv(pr.u.uPart, false, Mx.gl(M));
+        gl.drawElements(gl.TRIANGLES, cnt, gl.UNSIGNED_SHORT, off * 2);
+      }
+    } else {
+      gl.drawElements(gl.TRIANGLES, R.count, gl.UNSIGNED_SHORT, 0);
+    }
+    unbindAttribs(pr);
+  }
   drawSprites(sp.front, V);
-  // post: impact blur, rgb split, flash
+  // post: impact blur, rgb split, color grade, flash
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, w, h);
   gl.disable(gl.BLEND);
@@ -1010,62 +1278,115 @@ function render(V, tSec) {
   gl.vertexAttribPointer(pr.a.aPos, 2, gl.FLOAT, false, 0, 0);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R.fboTex); gl.uniform1i(pr.u.uScene, 0);
   gl.uniform1f(pr.u.uRgb, V.rgb); gl.uniform1f(pr.u.uBlur, V.blur); gl.uniform1f(pr.u.uFlash, V.flash);
+  const G = V.grade;
+  gl.uniform1f(pr.u.uGrade, G ? G[3] : 0);
+  if (G) { gl.uniform3fv(pr.u.uSh, G[0]); gl.uniform3fv(pr.u.uMd, G[1]); gl.uniform3fv(pr.u.uHi, G[2]); }
   gl.uniform2f(pr.u.uC, 300 / IMG, 1 - 280 / IMG);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   unbindAttribs(pr);
 }
 
-/* rig overlay: the deformed mesh and the bones, drawn as vectors */
+/* rig overlay: the deformed mesh, its points and the bones, drawn as vectors */
+// where a rest-pose point lands, following the same sums as the vertex shader
+function deformPt(V, x, y, ws, wh, wr, sid, sw) {
+  if (sid && sw > 0) {
+    const c = R.spikeC[sid - 1], a = V.spk[3 * (sid - 1) + 2] * sw, dx = x - c.base[0], dy = y - c.base[1];
+    const cs = Math.cos(a) - 1, sn = Math.sin(a);
+    x += cs * dx - sn * dy; y += sn * dx + cs * dy;
+  }
+  let X = 0, Y = 0;
+  for (const [a, M] of [[(1 - wh) * (1 - ws), V.root], [(1 - wh) * ws, V.spine], [wh - wr, V.head], [wr, V.hair]]) {
+    if (a <= 0) continue;
+    X += a * (M[0] * x + M[2] * y + M[4]); Y += a * (M[1] * x + M[3] * y + M[5]);
+  }
+  return [X, Y];
+}
+function gridWeights(x, y, src = R) {
+  const {N, STEP, O, w, spk} = src;
+  const i = clamp(Math.round((x - O) / STEP), 0, N - 1), j = clamp(Math.round((y - O) / STEP), 0, N - 1), q = j * N + i;
+  return [w[4 * q] / 255, w[4 * q + 1] / 255, w[4 * q + 2] / 255, spk[2 * q], spk[2 * q + 1] / 255];
+}
+function diamond(c, A, B, k, alpha) {
+  const dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy);
+  if (L < 1) return;
+  const ux = dx / L, uy = dy / L, wd = Math.min(11 * k, 0.13 * L), mx = A[0] + ux * 0.2 * L, my = A[1] + uy * 0.2 * L;
+  c.beginPath();
+  c.moveTo(A[0], A[1]); c.lineTo(mx - uy * wd, my + ux * wd); c.lineTo(B[0], B[1]); c.lineTo(mx + uy * wd, my - ux * wd); c.closePath();
+  c.fillStyle = `rgba(255,190,64,${0.82 * alpha})`; c.fill();
+  c.strokeStyle = `rgba(255,236,186,${alpha})`; c.lineWidth = Math.max(1, 1.2 * k); c.stroke();
+  c.beginPath(); c.arc(A[0], A[1], Math.max(3, 4.5 * k), 0, TAU);
+  c.fillStyle = `rgba(20,14,4,${alpha})`; c.fill(); c.stroke();
+}
 function drawRig(V) {
   const c = rigCtx, W = rigCanvas.width, k = W / IMG;
   c.clearRect(0, 0, W, rigCanvas.height);
-  if (!$('showrig').checked) return;
-  const {N, w, pos32, inside} = R, every = 3;
-  const P = new Float32Array(N * N * 2);
-  const wind = V.wind;
-  for (let j = 0; j < N; j += every) for (let i = 0; i < N; i += every) {
-    const q = j * N + i, x = pos32[2 * q], y = pos32[2 * q + 1];
-    const ws = w[4 * q] / 255, wh = w[4 * q + 1] / 255, wr = w[4 * q + 2] / 255;
-    const parts = [[(1 - wh) * (1 - ws), V.root], [(1 - wh) * ws, V.spine], [wh - wr, V.head], [wr, V.hair]];
-    let X = 0, Y = 0;
-    for (const [a, M] of parts) { if (a <= 0) continue; const p = Mx.apply(M, x, y); X += a * p[0]; Y += a * p[1]; }
-    X += wr * wind * (Math.sin(x * 0.021 + simTime * 2.1) + 0.6 * Math.sin(y * 0.034 - simTime * 2.9 + x * 0.01));
-    Y += wr * wind * (Math.cos(y * 0.019 + simTime * 1.7) + 0.6 * Math.cos(x * 0.028 + simTime * 3.3));
-    const s = Mx.apply(V.camImg, X, Y);
-    P[2 * q] = s[0] * k; P[2 * q + 1] = s[1] * k;
+  const L = V.look, show = $('showrig').checked && !V.rest;
+  const meshA = Math.max(show ? 1 : 0, L ? L.mesh : 0), ptsA = Math.max(show ? 1 : 0, L ? L.points : 0);
+  const boneA = Math.max(show ? 1 : 0, L ? L.bones : 0), sweep = show ? 1 : L ? L.sweep : 0;
+  if (L && L.caption.a > 0.01 && !V.rest) {
+    c.save();
+    c.globalAlpha = L.caption.a;
+    c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 12 * k;
+    c.fillStyle = '#ffc965';
+    c.font = `600 ${Math.round(15 * k)}px Barlow, system-ui, sans-serif`;
+    c.fillText(`BREAKDOWN  ${L.caption.n} / ${BD_STEPS.length}`, 22 * k, 36 * k);
+    c.fillStyle = '#ffffff';
+    c.font = `700 ${Math.round(60 * k)}px "Barlow Condensed", Barlow, system-ui, sans-serif`;
+    c.fillText(L.caption.text.toUpperCase(), 20 * k, 92 * k);
+    c.restore();
   }
-  const col = q => {
-    const ws = w[4 * q] / 255, wh = w[4 * q + 1] / 255, wr = w[4 * q + 2] / 255;
-    return wr > 0.35 ? 'rgba(255,255,255,.55)' : wh > 0.5 ? 'rgba(168,213,255,.7)' : ws > 0.5 ? 'rgba(201,162,126,.6)' : 'rgba(150,160,175,.45)';
-  };
-  c.lineWidth = Math.max(1, k * 0.9);
-  for (let j = 0; j < N; j += every) for (let i = 0; i < N; i += every) {
-    const q = j * N + i;
-    if (!inside[q]) continue;
-    for (const [di, dj] of [[every, 0], [0, every]]) {
-      if (i + di >= N || j + dj >= N) continue;
-      const r = (j + dj) * N + i + di;
-      if (!inside[r]) continue;
-      c.strokeStyle = col(q);
-      c.beginPath(); c.moveTo(P[2 * q], P[2 * q + 1]); c.lineTo(P[2 * r], P[2 * r + 1]); c.stroke();
+  if (meshA < 0.01 && ptsA < 0.01 && boneA < 0.01) return;
+  const scr = p => { const s = Mx.apply(V.camImg, p[0], p[1]); return [s[0] * k, s[1] * k]; };
+  if (meshA > 0.01) {
+    const {pts, edges, outline, wts, grp, scr: P} = R.dm, nv = pts.length / 2;
+    for (let i = 0; i < nv; i++) {
+      const o = 5 * i, d = scr(deformPt(V, pts[2 * i], pts[2 * i + 1], wts[o], wts[o + 1], wts[o + 2], wts[o + 3], wts[o + 4]));
+      P[2 * i] = d[0]; P[2 * i + 1] = d[1];
     }
+    // the mesh is drawn in from the top, as if being traced
+    const maxY = -20 + sweep * (IMG + 40);
+    const lines = [new Path2D(), new Path2D(), new Path2D()], rim = new Path2D(), dots = [new Path2D(), new Path2D(), new Path2D()];
+    for (let e = 0; e < edges.length; e += 2) {
+      const a = edges[e], b = edges[e + 1];
+      if (pts[2 * a + 1] > maxY || pts[2 * b + 1] > maxY) continue;
+      const path = e < 2 * outline ? rim : lines[grp[a]];
+      path.moveTo(P[2 * a], P[2 * a + 1]); path.lineTo(P[2 * b], P[2 * b + 1]);
+    }
+    const r = Math.max(1.3, 1.7 * k);
+    for (let i = 0; i < nv; i++) {
+      if (pts[2 * i + 1] > maxY) continue;
+      dots[grp[i]].moveTo(P[2 * i] + r, P[2 * i + 1]); dots[grp[i]].arc(P[2 * i], P[2 * i + 1], r, 0, TAU);
+    }
+    const cols = ['130,212,255', '255,255,255', '255,196,150'];
+    c.lineWidth = Math.max(0.75, 0.7 * k);
+    cols.forEach((col, g) => { c.strokeStyle = `rgba(${col},${0.42 * meshA})`; c.stroke(lines[g]); });
+    c.lineWidth = Math.max(1.2, 1.4 * k);
+    c.strokeStyle = `rgba(255,255,255,${0.85 * meshA})`; c.stroke(rim);
+    cols.forEach((col, g) => { c.fillStyle = `rgba(${col},${0.9 * meshA})`; c.fill(dots[g]); });
   }
-  // bones
   const meta = R.meta, hp = meta.bones.head.pivot, sp = meta.bones.spine.pivot;
-  const scr = (M, x, y) => { const p = Mx.apply(V.camImg, ...Mx.apply(M, x, y)); return [p[0] * k, p[1] * k]; };
-  const joints = [
-    ['spine', scr(V.root, 560, 736), scr(V.spine, sp[0], sp[1])],
-    ['', scr(V.spine, sp[0], sp[1]), scr(V.spine, hp[0], hp[1])],
-    ['neck', scr(V.spine, hp[0], hp[1]), scr(V.head, 262, 150)],
-    ['hair', scr(V.head, 262, 150), scr(V.hair, 60, 250)],
-    ['', scr(V.head, 262, 150), scr(V.hair, 470, 50)],
-  ];
-  c.font = `600 ${Math.max(13, 14 * k)}px Barlow, system-ui, sans-serif`;
-  for (const [label, a, b] of joints) {
-    c.strokeStyle = 'rgba(168,213,255,.95)'; c.lineWidth = Math.max(2, 2.5 * k);
-    c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
-    for (const p of [a, b]) { c.fillStyle = '#0b0d11'; c.beginPath(); c.arc(p[0], p[1], 6 * k, 0, TAU); c.fill(); c.stroke(); }
-    if (label) { c.fillStyle = '#eef1f5'; c.fillText(label, a[0] + 10 * k, a[1] - 8 * k); }
+  // points along every hair spike, riding its bend
+  const chain = R.spikeC.map((sc, si) => {
+    const pts = [];
+    for (let u = 0; u <= 1.0001; u += 0.2) {
+      const x = sc.base[0] + (sc.tip[0] - sc.base[0]) * u, y = sc.base[1] + (sc.tip[1] - sc.base[1]) * u;
+      const [ws, wh, wr] = gridWeights(x, y);
+      pts.push(scr(deformPt(V, x, y, ws, wh, wr, si + 1, Math.pow(u, 1.2))));
+    }
+    return pts;
+  });
+  if (ptsA > 0.01) {
+    c.fillStyle = `rgba(120,240,255,${ptsA})`;
+    c.strokeStyle = `rgba(10,40,50,${ptsA})`;
+    c.lineWidth = Math.max(1, k);
+    for (const pts of chain) for (const p of pts) { c.beginPath(); c.arc(p[0], p[1], Math.max(2.5, 3.4 * k), 0, TAU); c.fill(); c.stroke(); }
+  }
+  if (boneA > 0.01) {
+    const at = (M, x, y) => scr(Mx.apply(M, x, y));
+    diamond(c, at(V.root, 560, 736), at(V.spine, sp[0], sp[1]), k, boneA);
+    diamond(c, at(V.spine, sp[0], sp[1]), at(V.spine, hp[0], hp[1]), k, boneA);
+    diamond(c, at(V.spine, hp[0], hp[1]), at(V.head, HEAD_C[0], HEAD_C[1]), k, boneA);
+    for (const pts of chain) diamond(c, pts[0], pts[pts.length - 1], k * 0.8, boneA);
   }
 }
 
@@ -1074,12 +1395,14 @@ let last = performance.now(), compare = false, lastBeatShown = -1;
 function frame(now) {
   requestAnimationFrame(frame);
   if (!R || ctxLost) return;
-  const dt = clock.playing ? Math.min(0.05, (now - last) / 1000) : 0;
+  const real = Math.min(0.05, (now - last) / 1000);
+  const dt = clock.playing ? real : 0;
   last = now;
   simTime += dt;
+  if (bd.on && !bd.frozen) { bd.t += real; if (bd.t >= BD_LEN) stopBreakdown(); }
   const b = clock.beat();
   const info = simulate(dt, b);
-  const V = pose(b, simTime, info, compare);
+  const V = compose(b, info, compare);
   render(V, simTime);
   drawRig(V);
   const beatIdx = ((Math.floor(b) % 4) + 4) % 4;
@@ -1089,6 +1412,9 @@ function frame(now) {
   }
   if (recorder) $('rec').textContent = `Stop · ${Math.floor((now - recorder.t0) / 1000)}s`;
 }
+function startBreakdown() { bd.on = true; bd.t = 0; bd.frozen = false; $('bd').setAttribute('aria-pressed', 'true'); }
+function stopBreakdown() { bd.on = false; bd.t = 0; $('bd').setAttribute('aria-pressed', 'false'); }
+$('bd').addEventListener('click', () => (bd.on ? stopBreakdown() : startBreakdown()));
 
 function resize() {
   const r = canvas.getBoundingClientRect();
@@ -1185,6 +1511,7 @@ document.addEventListener('keydown', e => {
   else if (k === 't') tap();
   else if (k === 'b') toggleSound();
   else if (k === 'r') { $('showrig').checked = !$('showrig').checked; $('showrig').dispatchEvent(new Event('change')); }
+  else if (k === 'x') { if (bd.on) stopBreakdown(); else startBreakdown(); }
   else if (k === 'o') origOn();
 });
 document.addEventListener('keyup', e => { if (e.key.toLowerCase() === 'o') origOff(); });
@@ -1248,7 +1575,6 @@ $('rec').addEventListener('click', () => {
   r.start(250);
   recorder = {r, t0: performance.now()};
   $('rec').setAttribute('data-on', '');
-  $('rec').textContent = 'Stop recording';
   setTimeout(() => { if (recorder && recorder.r === r) r.stop(); }, 60000);
 });
 
@@ -1265,6 +1591,7 @@ function start(saved) {
     for (const k of Object.keys(BASE)) if (s.p[k] !== undefined && typeof s.p[k] === typeof BASE[k]) state.p[k] = s.p[k];
     state.preset = s.preset || 'custom';
     if (s.rig) { state.rig = true; $('showrig').checked = true; }
+    if (s.layers) for (const k of LAYERS) if (typeof s.layers[k] === 'boolean') state.layers[k] = s.layers[k];
   }
   clock.bpm = state.p.bpm;
   clock.anchorTime = clock.now();
@@ -1295,7 +1622,7 @@ window.headbop = {
   state, clock,
   snapshot(rest) {
     if (!R) return null;
-    const b = clock.beat(), info = simulate(0, b), V = pose(b, simTime, info, !!rest);
+    const b = clock.beat(), info = simulate(0, b), V = compose(b, info, !!rest);
     render(V, simTime);
     const w = canvas.width, h = canvas.height, px = new Uint8Array(w * h * 4);
     gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
@@ -1303,12 +1630,14 @@ window.headbop = {
   },
   png(rest) {
     if (!R) return null;
-    const b = clock.beat(), info = simulate(0, b), V = pose(b, simTime, info, !!rest);
+    const b = clock.beat(), info = simulate(0, b), V = compose(b, info, !!rest);
     render(V, simTime);
     drawRig(V);
     return canvas.toDataURL('image/png');
   },
   seek(b) { clock.playing = false; clock.pausedBeat = b; },
+  breakdownAt(t) { if (t === null) { stopBreakdown(); return; } startBreakdown(); bd.t = t; bd.frozen = true; },
+  spikes() { return S.spk.map(s => s.x); },
   advance(seconds, fps = 60) {
     const dt = 1 / fps;
     for (let t = 0; t < seconds - 1e-9; t += dt) {
@@ -1319,7 +1648,7 @@ window.headbop = {
   },
 };
 
-window.claude?.hot?.snapshot?.(() => ({preset: state.preset, p: state.p, rig: !!state.rig}));
+window.claude?.hot?.snapshot?.(() => ({preset: state.preset, p: state.p, rig: !!state.rig, layers: state.layers}));
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
 }
 </script>
