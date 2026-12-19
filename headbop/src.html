@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Silver headbop</title>
-<meta name="claude:search" content="An interactive head-bob animation of a spiky-haired fighter drawn in silver and black, bent forward with glowing white orbs around him. The original artwork is mesh-warped in real time so the head nods to a beat while the hair whips, shoulders bounce and light pulses. Sliders control tempo, intensity, snap, follow-through, sway, hair, camera shake, zoom punch, light and particles, with presets, tap tempo, a built-in drum beat and a music-file mode that bops to your own track.">
+<meta name="claude:search" content="An interactive head-bob animation of a spiky-haired fighter drawn in silver and black, bent forward with glowing white orbs around him. The head and hair are cut out of the original artwork and warped in real time over a still background, so the head nods to a beat while each hair spike sways and whips. Sliders control tempo, intensity, snap, follow-through, sway, hair sway, hair whip, wind, camera shake, zoom punch, light and particles, with presets, tap tempo, a built-in drum beat and a music-file mode that bops to your own track.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -52,7 +52,7 @@ kbd{font:600 12px Inter;border:1px solid var(--line);border-radius:5px;padding:1
 <body>
 <header>
   <h1>Silver headbop</h1>
-  <p>Your artwork, mesh-warped live: the head nods on the beat, hair whips behind it, shoulders dip and the light pulses.</p>
+  <p>Your artwork, cut out and animated live: only the head and hair move. The head nods on the beat, every spike sways on its own, and the background stays still.</p>
 </header>
 <main>
   <section>
@@ -77,6 +77,7 @@ kbd{font:600 12px Inter;border:1px solid var(--line);border-radius:5px;padding:1
     <div id="sliders"></div>
     <div class="sel">
       <label>Pattern<select id="pattern"><option value="1">Every beat</option><option value="2">Half-time</option><option value="0.5">Double-time</option></select></label>
+      <label>Moves<select id="body"><option value="0">Head + hair only</option><option value="1">Head + body</option></select></label>
       <label>Style<select id="style"><option value="nod">Nod</option><option value="groove">Groove sway</option><option value="bang">Headbang</option><option value="float">Floating calm</option></select></label>
     </div>
   </aside>
@@ -84,7 +85,7 @@ kbd{font:600 12px Inter;border:1px solid var(--line);border-radius:5px;padding:1
 
 <script>
 {
-const IMG = "__IMG__";
+const IMG = "__IMG__", MASK = "__MASK__", PLATE = "__PLATE__";
 const S = 736;
 
 // ---------- controls ----------
@@ -98,15 +99,19 @@ const groups = [
   ["Motion", [
     ["intensity","Intensity",0,100,60,"%"],
     ["sway","Side sway",0,100,25,"%"],
-    ["shoulders","Shoulder bounce",0,100,45,"%"],
-    ["breath","Breathing",0,100,35,"%"],
-    ["hair","Hair whip",0,100,45,"%"],
+    ["shoulders","Shoulder bounce (body mode)",0,100,45,"%"],
+    ["breath","Breathing (body mode)",0,100,35,"%"],
+  ]],
+  ["Hair", [
+    ["hairSway","Hair sway",0,100,55,"%"],
+    ["hair","Hair whip on the beat",0,100,55,"%"],
+    ["wind","Wind",0,100,30,"%"],
   ]],
   ["Camera & light", [
-    ["shake","Camera shake",0,100,15,"%"],
-    ["punch","Zoom punch",0,100,30,"%"],
+    ["shake","Camera shake (moves whole frame)",0,100,0,"%"],
+    ["punch","Zoom punch (moves whole frame)",0,100,0,"%"],
     ["light","Light pulse",0,100,45,"%"],
-    ["aberr","Impact split",0,100,20,"%"],
+    ["aberr","Impact split",0,100,15,"%"],
     ["particles","Energy orbs",0,100,50,"%"],
     ["sens","Song sensitivity",0,100,55,"%"],
   ]],
@@ -117,11 +122,12 @@ document.getElementById('sliders').innerHTML = groups.map(([name,items])=>
   `<div class="row"><label for="${id}">${l}</label><output id="${id}O"></output><input type="range" id="${id}" min="${mn}" max="${mx}" value="${v}"></div>`).join('')).join('');
 
 const presets = {
-  Chill:{bpm:84,swing:20,snap:35,follow:55,intensity:40,sway:35,shoulders:35,breath:50,hair:35,shake:0,punch:10,light:30,aberr:0,particles:40,pattern:"1",style:"groove"},
-  Groove:{bpm:98,swing:30,snap:60,follow:40,intensity:60,sway:30,shoulders:45,breath:35,hair:45,shake:10,punch:25,light:45,aberr:15,particles:50,pattern:"1",style:"groove"},
-  Hype:{bpm:140,swing:0,snap:80,follow:35,intensity:75,sway:15,shoulders:60,breath:20,hair:65,shake:35,punch:55,light:70,aberr:45,particles:75,pattern:"1",style:"nod"},
-  Headbang:{bpm:172,swing:0,snap:95,follow:25,intensity:100,sway:5,shoulders:75,breath:10,hair:100,shake:60,punch:70,light:80,aberr:70,particles:90,pattern:"1",style:"bang"},
-  Float:{bpm:62,swing:0,snap:15,follow:70,intensity:22,sway:20,shoulders:15,breath:80,hair:30,shake:0,punch:5,light:60,aberr:0,particles:85,pattern:"2",style:"float"},
+  Chill:{bpm:84,swing:20,snap:35,follow:55,intensity:40,sway:35,shoulders:35,breath:50,hairSway:60,hair:40,wind:25,shake:0,punch:0,light:30,aberr:0,particles:40,pattern:"1",style:"groove"},
+  Groove:{bpm:98,swing:30,snap:60,follow:40,intensity:60,sway:30,shoulders:45,breath:35,hairSway:55,hair:55,wind:30,shake:0,punch:0,light:45,aberr:15,particles:50,pattern:"1",style:"groove"},
+  Hype:{bpm:140,swing:0,snap:80,follow:35,intensity:75,sway:15,shoulders:60,breath:20,hairSway:50,hair:75,wind:45,shake:0,punch:0,light:70,aberr:40,particles:75,pattern:"1",style:"nod"},
+  Headbang:{bpm:172,swing:0,snap:95,follow:25,intensity:100,sway:5,shoulders:75,breath:10,hairSway:40,hair:100,wind:60,shake:0,punch:0,light:80,aberr:60,particles:90,pattern:"1",style:"bang"},
+  Float:{bpm:62,swing:0,snap:15,follow:70,intensity:22,sway:20,shoulders:15,breath:80,hairSway:90,hair:35,wind:55,shake:0,punch:0,light:60,aberr:0,particles:85,pattern:"2",style:"float"},
+  "Hair only":{bpm:96,swing:0,snap:50,follow:50,intensity:0,sway:0,shoulders:0,breath:0,hairSway:100,hair:0,wind:70,shake:0,punch:0,light:25,aberr:0,particles:60,pattern:"1",style:"nod"},
 };
 document.getElementById('presets').innerHTML = Object.keys(presets).map(k=>`<button data-p="${k}">${k}</button>`).join('');
 
@@ -134,7 +140,7 @@ function readAll(){
     $(id+'O').textContent=el.value+d[5].replace(' BPM','');
     el.style.setProperty('--p',((el.value-d[2])/(d[3]-d[2])*100)+'%');
   }
-  P.pattern=+$('pattern').value; P.style=$('style').value;
+  P.pattern=+$('pattern').value; P.style=$('style').value; P.body=+$('body').value;
   $('bpmOut').textContent=(songMode?'Song · ':'')+Math.round(songMode&&songBpm?songBpm:P.bpm)+' BPM';
 }
 function applyState(st){
@@ -151,36 +157,38 @@ if(!gl){ $('err').style.display='grid'; }
 
 const VS=`attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}`;
 const FS=`precision highp float;
-varying vec2 v;uniform sampler2D T;
-uniform float uAng,uHair,uFlut,uHx,uHy,uBy,uBreath,uZoom,uRot,uTime,uLight,uAb,uDebug,uGrain;
+varying vec2 v;uniform sampler2D T,M,B;
+uniform float uAng,uHair,uFlut,uWave,uWind,uHx,uHy,uBy,uBreath,uZoom,uRot,uTime,uLight,uAb,uDebug,uGrain,uBody;
 uniform vec2 uShake;
 const vec2 PIV=vec2(302.,268.);
-const vec2 HC=vec2(225.,175.);
+const vec2 HC=vec2(222.,178.);
 const vec2 LA=vec2(250.,345.);
 const vec2 LN=vec2(-.592,-.806);
 const vec2 BC=vec2(500.,480.);
 const vec2 BR=vec2(330.,320.);
 vec2 rot(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(c*p.x-s*p.y,s*p.x+c*p.y);}
-float headW(vec2 p){
-  float side=smoothstep(-28.,42.,dot(p-LA,LN));
-  float rad=1.-smoothstep(300.,460.,length(p-HC));
-  return side*rad;
-}
+float headW(vec2 p){return smoothstep(-26.,38.,dot(p-LA,LN));}
 float bodyW(vec2 p){return 1.-smoothstep(.62,1.2,length((p-BC)/BR));}
 vec2 warp(vec2 p){
   vec2 s=p;
-  float wb=bodyW(p), wh=headW(p);
+  float wb=bodyW(p)*uBody, wh=headW(p);
   s=BC+(s-BC)/(1.+uBreath*wb);
   s.y-=uBy*wb;
   s-=vec2(uHx,uHy)*wh;
+  // rigid nod about the neck, hair tips lag behind
   float d=length(s-PIV);
   float tip=smoothstep(130.,330.,d);
   s=PIV+rot(s-PIV,-(uAng+uHair*tip)*wh);
-  vec2 dir=normalize(s-PIV+1e-4);
-  s+=vec2(-dir.y,dir.x)*sin(uTime*7.+d*.045)*uFlut*tip*wh;
+  // per-spike sway: bend around the head centre, phase depends on spike direction
+  vec2 q=s-HC; float r=length(q), th=atan(q.y,q.x);
+  float t2=smoothstep(105.,250.,r);
+  float bend=uWave*sin(uTime*2.3+th*6.+r*.018)
+            +uWind*(sin(uTime*5.1+th*9.+r*.03)*.6+sin(uTime*8.7-th*13.)*.4)
+            +uFlut*sin(uTime*7.+d*.045);
+  s=HC+rot(q,-bend*t2*t2*wh*.012);
   return s;
 }
-vec3 tex(vec2 s){return texture2D(T,s/736.).rgb;}
+vec3 tex(sampler2D S,vec2 s){return texture2D(S,s/736.).rgb;}
 float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 void main(){
   vec2 p=v*736.;
@@ -188,7 +196,10 @@ void main(){
   p=rot(p-C,-uRot)/uZoom+C-uShake;
   vec2 s=warp(p);
   vec2 ab=(p-C)/368.*uAb;
-  vec3 col=vec3(tex(s+ab).r,tex(s).g,tex(s-ab).b);
+  vec3 fig=vec3(tex(T,s+ab).r,tex(T,s).g,tex(T,s-ab).b);
+  float a=texture2D(M,s/736.).r;
+  if(s.x<0.||s.y<0.||s.x>736.||s.y>736.)a=0.;
+  vec3 col=mix(tex(B,p),fig,a);
   float lg=exp(-dot(p-vec2(255.,330.),p-vec2(255.,330.))/(2.*170.*170.));
   col+=uLight*lg*vec3(.86,.92,1.);
   col=mix(col,col*col*(3.-2.*col),uLight*.25);
@@ -196,35 +207,41 @@ void main(){
   col*=mix(.82,1.,vg);
   col+=(h(v*736.+uTime)-.5)*uGrain;
   if(uDebug>.5){
-    col=mix(col,vec3(1.,.25,.2),headW(p)*.45);
-    col=mix(col,vec3(.2,.55,1.),bodyW(p)*.35);
+    col=mix(col,vec3(1.,.25,.2),headW(p)*a*.5);
+    col=mix(col,vec3(.2,.55,1.),bodyW(p)*uBody*a*.4);
+    col=mix(col,vec3(.1,.1,.1),(1.-a)*.35);
     if(length(p-PIV)<7.)col=vec3(1.,1.,0.);
   }
   gl_FragColor=vec4(col,1.);
 }`;
-let U={};
+let U={},prog=null;
 function sh(t,src){const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s;}
 if(gl){
-  const pr=gl.createProgram();
+  const pr=gl.createProgram();prog=pr;
   gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));
   gl.linkProgram(pr);gl.useProgram(pr);
   const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
   const al=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
-  ['uAng','uHair','uFlut','uHx','uHy','uBy','uBreath','uZoom','uRot','uTime','uLight','uAb','uDebug','uGrain','uShake'].forEach(n=>U[n]=gl.getUniformLocation(pr,n));
+  ['uWave','uWind','uBody','uAng','uHair','uFlut','uHx','uHy','uBy','uBreath','uZoom','uRot','uTime','uLight','uAb','uDebug','uGrain','uShake'].forEach(n=>U[n]=gl.getUniformLocation(pr,n));
 }
-let ready=false;
-const img=new Image();
-img.onload=()=>{
-  if(!gl)return;
-  const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
-  const wrap=isGL2?gl.MIRRORED_REPEAT:gl.CLAMP_TO_EDGE;
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrap);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrap);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-  ready=true;
-};
-img.src=IMG;
+let ready=false,loaded=0;
+const texs=[[IMG,0,'T'],[MASK,1,'M'],[PLATE,2,'B']];
+texs.forEach(([src,unit,name])=>{
+  const im=new Image();
+  im.onload=()=>{
+    if(!gl)return;
+    gl.activeTexture(gl.TEXTURE0+unit);
+    const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);
+    const wrap=isGL2&&unit!==1?gl.MIRRORED_REPEAT:gl.CLAMP_TO_EDGE;
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrap);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrap);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.uniform1i(gl.getUniformLocation(prog,name),unit);
+    if(++loaded===3)ready=true;
+  };
+  im.src=src;
+});
 
 function resize(){
   const r=$('stage').getBoundingClientRect();
@@ -389,11 +406,14 @@ function frame(now){
   if(ready&&gl){
     gl.uniform1f(U.uAng,sp.ang.x);
     gl.uniform1f(U.uHair,(sp.hair.x-sp.ang.x)*(0.6+P.hair/100*1.6));
-    gl.uniform1f(U.uFlut,P.hair/100*(1.2+env*3.5));
-    gl.uniform1f(U.uHx,sp.hx.x);gl.uniform1f(U.uHy,sp.hy.x+sp.by.x*.8);
+    gl.uniform1f(U.uFlut,P.hair/100*(env*3.2));
+    gl.uniform1f(U.uWave,P.hairSway/100*(5+env*4));
+    gl.uniform1f(U.uWind,P.wind/100*3.2);
+    gl.uniform1f(U.uBody,P.body);
+    gl.uniform1f(U.uHx,sp.hx.x);gl.uniform1f(U.uHy,sp.hy.x+sp.by.x*.8*P.body);
     gl.uniform1f(U.uBy,sp.by.x);gl.uniform1f(U.uBreath,breathV);
     gl.uniform1f(U.uZoom,1.035+P.punch/100*.045*sp.zoom.x);
-    gl.uniform1f(U.uRot,sway*0.012);
+    gl.uniform1f(U.uRot,0);
     gl.uniform1f(U.uTime,clock);
     gl.uniform1f(U.uLight,P.light/100*(.12+.5*env));
     gl.uniform1f(U.uAb,P.aberr/100*5*env);
@@ -410,6 +430,7 @@ function frame(now){
 $('sliders').addEventListener('input',()=>{readAll();save();});
 $('pattern').addEventListener('change',()=>{readAll();save();});
 $('style').addEventListener('change',()=>{readAll();save();});
+$('body').addEventListener('change',()=>{readAll();save();});
 $('presets').addEventListener('click',e=>{const k=e.target.dataset.p;if(k){applyState(presets[k]);save();}});
 function setPlay(v){playing=v;$('play').textContent=v?'Pause':'Play';$('play').classList.toggle('on',v);$('play').setAttribute('aria-pressed',v);
   if(songEl){v?songEl.play().catch(()=>{}):songEl.pause();}}
@@ -428,11 +449,11 @@ addEventListener('keydown',e=>{
   else if(e.key==='t'||e.key==='T')tap();
   else if(e.key==='b'||e.key==='B')setSound(!sound);
 });
-function state(){const o={};for(const id in defs)o[id]=$(id).value;o.pattern=$('pattern').value;o.style=$('style').value;return o;}
-function save(){try{localStorage.setItem('headbop',JSON.stringify(state()));}catch(e){}}
+function state(){const o={};for(const id in defs)o[id]=$(id).value;o.pattern=$('pattern').value;o.style=$('style').value;o.body=$('body').value;return o;}
+function save(){try{localStorage.setItem('headbop2',JSON.stringify(state()));}catch(e){}}
 function start(data){
   let st=data&&data.bpm?data:null;
-  if(!st){try{st=JSON.parse(localStorage.getItem('headbop')||'null');}catch(e){}}
+  if(!st){try{st=JSON.parse(localStorage.getItem('headbop2')||'null');}catch(e){}}
   applyState(st||{});
   setPlay(playing);
   resize();
