@@ -31,10 +31,26 @@ bot is doing. In `Playing - 60 FPS - 2.4 ms per decision - 100% on time` the las
 decisions that were ready on the right tick. If it stays well below 100%, the device is too slow for the
 current graphics settings.
 
+## Free play
+
+The bot also plays in free play; the status line then shows `Playing in free play`. Free play does not use the
+game's match system. The game steps a physics world of its own on the player's computer there
+(`Shared.Sim.World`), and the script hooks that. A match always comes first. After a match it takes about a
+second until the bot goes on in free play.
+
+The network never trained alone, and an empty place for the opponent confuses it. Without an opponent it is
+therefore shown a car that is parked at its own goal. In simulated solo play that raises it from 1.6 to 13 goals
+a minute (about 190 minutes each).
+
+The names of the world's fields come from the source of
+[Nightline Research: Turbo Soccer](https://etherealhub.cc/research/turbo-soccer) by Night Studios
+(CC BY-NC-SA 4.0), an open-source bot that also drives in free play. Only the names were taken over, no code.
+
 ## What is different from the original
 
 **Playing**
 
+- It also plays in free play. The original only knows matches.
 - An action now starts exactly 7 physics ticks after the look it is based on, at any frame rate, as long as the
   device can finish the decision in that time. In the original the delay depended on the speed of the device.
 - At a kickoff the first action starts on the first live tick.
@@ -96,12 +112,14 @@ to 6 percentage points:
 ## What was tested, and what was not
 
 The complete script was run outside the game, against a stand-in for Roblox and for the game's modules that
-plays back simulated matches. Its input was the same as that of a reference player on every tick, at 30 to
-240 FPS, for both teams, in 1v1, 2v2 and 3v3. The same was true when the script ran as native code.
+plays back simulated matches and free play sessions. Its input was the same as that of a reference player on
+every tick, at 30 to 240 FPS, for both teams, in 1v1, 2v2, 3v3 and free play. The same was true when the script
+ran as native code.
 
-**It has not been run in the live game.** The names of the game's modules and fields were taken over from the
-original script. If an update of the game has changed them, the status line shows "Data error" with the reason, or
-stays at "Waiting for match" during a match. That the game's physics behaves like RocketSim is an assumption.
+**None of these tests ran in the live game.** The names of the game's modules and fields were taken over from
+the original script and, for free play, from the Nightline source. If an update of the game has changed them, the
+status line shows "Data error" with the reason or "Free play not found", or it stays at "Waiting for match" during
+a match or free play. That the game's physics behaves like RocketSim is an assumption.
 
 ## Changing the code
 

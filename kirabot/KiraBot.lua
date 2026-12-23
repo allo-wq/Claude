@@ -370,7 +370,7 @@ local previous = {
 }
 local P, Input, Prediction, refreshGame
 local Controller
-local lastMatchSnapshotAt = 0
+local lastMatchSnapshotAt, matchProgress, lastReadAt = 0, 0, 0
 
 local function waitState()
     if lastMatchSnapshotAt > 0 and os.clock() - lastMatchSnapshotAt < 30 then
@@ -393,7 +393,21 @@ local hooked = {}
 local errorAt = 0
 local failure, failureAt = nil, -math.huge
 
+-- In free play the bot writes into the game's own input table. This clears what it left there.
+local heldControls
+
+local function releaseControls()
+    local controls = heldControls
+
+    if controls then
+        heldControls = nil
+        controls.throttle, controls.steer, controls.pitch, controls.yaw, controls.roll = 0, 0, 0, 0, 0
+        controls.jump, controls.boost, controls.handbrake = false, false, false
+    end
+end
 local function reset()
+    releaseControls()
+
     action = nil
     decision = nil
     nextTick = 0
@@ -1108,7 +1122,7 @@ local function startBot(modelText)
                         for _, pad in pads do
                             if not used[pad] and pad.pos then
                                 local p = pad.pos
-                                local d = (p.x - target[1]) ^ 2 + (p.y - target[2]) ^ 2 + (p.z - target[3]) ^ 2
+                                local d = (p.x - target[1]) ^ 2 + (p.y - target[2]) ^ 2
 
                                 if not best or d < best then
                                     chosen, best = pad, d
@@ -1256,65 +1270,84 @@ local function startBot(modelText)
 
                 return (tick - car.releasedAt + 1) * TICK_TIME
             end
-            local function attachTurbo(input, prediction, const)
-                local function vec(value)
-                    if typeof(value) == 'vector' then
-                        return value
-                    end
-
-                    return vector.create(value.X, value.Y, value.Z)
+            local function vec(value)
+                if typeof(value) == 'vector' then
+                    return value
                 end
 
+                return vector.create(value.X, value.Y, value.Z)
+            end
+
+            local numericKeys = env.TemplateTimerKeysV18
+
+            if type(numericKeys) ~= 'table' then
+                numericKeys = {}
+                env.TemplateTimerKeysV18 = numericKeys
+            end
+
+            local function discover()
+                if #numericKeys > 0 or type(getgc) ~= 'function' then
+                    return
+                end
+
+                local now = os.clock()
+
+                if type(env.TemplateTimerScanAtV18) == 'number' and now - env.TemplateTimerScanAtV18 < 6 then
+                    return
+                end
+
+                env.TemplateTimerScanAtV18 = now
+
+                local ok, items = pcall(getgc, true)
+
+                if not ok or type(items) ~= 'table' then
+                    return
+                end
+
+                for _, item in items do
+                    if type(item) == 'table' and rawget(item, 1) == 'boost' and rawget(item, 7) == 'supersonicTime' and #item == 13 then
+                        numericKeys[#numericKeys + 1] = item
+                    end
+                end
+            end
+            local function timer(car, index, name)
+                if type(car[name]) == 'number' then
+                    return car[name]
+                end
+
+                for _, keys in numericKeys do
+                    if type(car[keys[2] ]) == 'number' and type(car[keys[3] ]) == 'number' and type(car[keys[4] ]) == 'number' then
+                        return car[keys[index] ]
+                    end
+                end
+
+                return nil
+            end
+            -- No pad takes longer than 10 seconds, so a larger number means that the game counts ticks.
+            local cooldownUnit = 1
+
+            local function padCooldown(raw)
+                if raw.isActive then
+                    return 0
+                end
+
+                local cooldown = raw.cooldown and raw.cooldown * cooldownUnit or raw.ticks and raw.ticks * TICK_TIME
+
+                assert(type(cooldown) == 'number', 'Missing Turbo Soccer boost-pad timer')
+
+                if cooldown > 10.5 then
+                    cooldownUnit = TICK_TIME
+                    cooldown *= TICK_TIME
+                end
+
+                return cooldown
+            end
+            local function attachTurbo(input, prediction, const)
                 local proxy, sourceMatch, padSourceTurbo
                 local cachedTick, cachedPrint, cachedIndex
-                local numericKeys = env.TemplateTimerKeysV18
-
-                if type(numericKeys) ~= 'table' then
-                    numericKeys = {}
-                    env.TemplateTimerKeysV18 = numericKeys
-                end
-
-                local function discover()
-                    if #numericKeys > 0 or type(getgc) ~= 'function' then
-                        return
-                    end
-
-                    local now = os.clock()
-
-                    if type(env.TemplateTimerScanAtV18) == 'number' and now - env.TemplateTimerScanAtV18 < 6 then
-                        return
-                    end
-
-                    env.TemplateTimerScanAtV18 = now
-
-                    local ok, items = pcall(getgc, true)
-
-                    if not ok or type(items) ~= 'table' then
-                        return
-                    end
-
-                    for _, item in items do
-                        if type(item) == 'table' and rawget(item, 1) == 'boost' and rawget(item, 7) == 'supersonicTime' and #item == 13 then
-                            numericKeys[#numericKeys + 1] = item
-                        end
-                    end
-                end
 
                 discover()
 
-                local function timer(car, index, name)
-                    if type(car[name]) == 'number' then
-                        return car[name]
-                    end
-
-                    for _, keys in numericKeys do
-                        if type(car[keys[2] ]) == 'number' and type(car[keys[3] ]) == 'number' and type(car[keys[4] ]) == 'number' then
-                            return car[keys[index] ]
-                        end
-                    end
-
-                    return nil
-                end
                 local function refresh(self, force)
                     local match = self.match
                     local print = match and self.prints and self.prints[match.tick]
@@ -1468,9 +1501,7 @@ local function startBot(modelText)
                         local raw = assert(rawPads[i], 'Missing Turbo Soccer boost pad')
 
                         pad.isActive = raw.isActive
-                        pad.cooldown = raw.isActive and 0 or raw.cooldown or (raw.ticks and raw.ticks * (const.TICK_TIME or 1 / 120))
-
-                        assert(type(pad.cooldown) == 'number', 'Missing Turbo Soccer boost-pad timer')
+                        pad.cooldown = padCooldown(raw)
                     end
 
                     cachedTick, cachedPrint, cachedIndex = match.tick, print, self.localIndex
@@ -1478,6 +1509,7 @@ local function startBot(modelText)
 
                     if proxy ~= identity or proxy.tick ~= lastTick then
                         lastProgress = os.clock()
+                        matchProgress = lastProgress
                     end
 
                     lastTick = proxy.tick
@@ -1488,11 +1520,12 @@ local function startBot(modelText)
                         if alive then
                             local nextBlocked = allowed ~= true
 
-                            if nextBlocked ~= blocked then
+                            if nextBlocked ~= blocked and not (P and P.freePlay) then
                                 reset()
                             end
 
                             blocked = nextBlocked
+                            lastReadAt = os.clock()
                         end
 
                         return original(controls, camera, allowed, ...)
@@ -1555,9 +1588,145 @@ local function startBot(modelText)
 
                 Input, Prediction = input, prediction
                 attachedAt = os.clock()
-                lastProgress = 0
+                lastProgress, matchProgress = 0, 0
 
                 status(enabled and ('ON \u{b7} ' .. waitState()) or 'OFF')
+            end
+
+            -- Free play is not a match. There the game steps a physics world of its own on this computer.
+            -- The names used here come from the open-source bot by Nightline Research, see README.
+            local worldProxy, sourceWorld, sourceCar, sourcePads
+            local worldInUse = false
+            local playedWorlds = setmetatable({}, {__mode = 'k'})
+
+            local function refreshWorld(world)
+                local source, ball, rawPads = world.car, world.ball.body, world.pads.pads
+                local body = source.body
+
+                if world ~= sourceWorld or source ~= sourceCar or rawPads ~= sourcePads then
+                    reset()
+
+                    local car = {id = 1, team = 0, state = {rot = {}}}
+                    local arena = {cars = {car}, boostPads = {}, phase = 'play', ball = {state = {}}}
+
+                    function car:GetState()
+                        return self.state
+                    end
+                    function arena:IsBallScored()
+                        return world:isBallScored()
+                    end
+                    function arena.ball:GetState()
+                        return self.state
+                    end
+
+                    for i, raw in rawPads do
+                        arena.boostPads[i] = {
+                            pos = vec(raw.pos),
+                        }
+                    end
+
+                    worldProxy = {arena = arena, tick = world.tick, localCarId = 1, freePlay = true}
+
+                    function worldProxy:LocalCar()
+                        return car
+                    end
+
+                    sourceWorld, sourceCar, sourcePads = world, source, rawPads
+                    playedWorlds[world] = true
+                end
+                if world.tick < worldProxy.tick then
+                    reset()
+                end
+                if world.tick ~= worldProxy.tick or P ~= worldProxy then
+                    lastProgress = os.clock()
+                end
+
+                worldProxy.tick = world.tick
+                lastTick = world.tick
+
+                local arena = worldProxy.arena
+                local car = arena.cars[1]
+                local st, ballState = car.state, arena.ball.state
+                local forward, up = vec(body.fwd), vec(body.up)
+
+                ballState.pos, ballState.vel, ballState.angVel = vec(ball.pos), vec(ball.vel), vec(ball.angVel)
+                st.pos, st.vel, st.angVel = vec(body.pos), vec(body.vel), vec(body.angVel)
+                st.rot.forward, st.rot.up, st.rot.right = forward, up, vector.cross(up, forward)
+                st.boost = source.boost
+                st.isOnGround = source.isOnGround == true
+                st.hasJumped = source.hasJumped == true
+                st.hasDoubleJumped = source.hasDoubleJumped == true
+                st.hasFlipped = source.hasFlipped == true
+                st.isFlipping = source.isFlipping == true
+                st.isJumping = source.isJumping == true
+                st.isDemoed = source.isDemoed == true
+                st.airTimeSinceJump = timer(source, 4, 'airTimeSinceJump') or airTimer(car, st, world.tick)
+                st.flipTime = timer(source, 3, 'flipTime')
+
+                for i, pad in arena.boostPads do
+                    pad.isActive = rawPads[i].isActive
+                    pad.cooldown = padCooldown(rawPads[i])
+                end
+
+                P = worldProxy
+            end
+            local function hookWorld(object)
+                if type(object) ~= 'table' or table.isfrozen(object) or type(object.step) ~= 'function' then
+                    return false
+                end
+
+                for _, h in hooked do
+                    if h.object == object then
+                        return true
+                    end
+                end
+
+                install(object, 'step', function(original)
+                    return function(self, ...)
+                        local controls = type(self.car) == 'table' and self.car.controls
+                        local now = os.clock()
+
+                        if not alive or not enabled or type(controls) ~= 'table' then
+                            return original(self, ...)
+                        end
+                        -- A running match comes first, then the newest world. An older one that keeps running next
+                        -- to it is left alone.
+                        if now - lastMatchSnapshotAt < 1 or (P and P == worldProxy and self ~= sourceWorld and playedWorlds[self] and now - lastProgress < 0.25) then
+                            return original(self, ...)
+                        end
+
+                        worldInUse = self ~= object
+
+                        local good, result = pcall(refreshWorld, self)
+
+                        if good then
+                            good, result = pcall(drive, controls)
+                        end
+                        if not good then
+                            fail(result)
+                        elseif result == controls then
+                            releaseControls()
+                        else
+                            -- The input stays in the table after the step: the next one may compare with it to
+                            -- see whether jump was pressed again or only held.
+                            heldControls = controls
+
+                            for key, value in result do
+                                controls[key] = value
+                            end
+                        end
+
+                        local results = table.pack(original(self, ...))
+
+                        if good then
+                            pcall(refreshWorld, self)
+                        end
+
+                        return table.unpack(results, 1, results.n)
+                    end
+                end)
+
+                return true
             end
             local function attach(input, prediction)
                 Input, Prediction = input, prediction
@@ -1758,15 +1927,97 @@ local function startBot(modelText)
                             hooked[i] = nil
                         end
 
-                        reset()
+                        if not (P and P.freePlay) then
+                            reset()
 
-                        P = nil
+                            P = nil
+                            identity = nil
+                            arenaIdentity = nil
+                            carIdentity = nil
+                        end
+
                         Input = nil
                         Prediction = nil
                         attachedAt = 0
-                        identity = nil
-                        arenaIdentity = nil
-                        carIdentity = nil
+                        failure, failureAt = tostring(why), os.clock()
+
+                        warnOnce(why)
+                    end
+                end)
+            end
+            local worldLookAt, worldScanAt, worldScanGap = 0, nil, 3
+            local worldKnown, worldMissing = false, false
+
+            -- Returns whether there was a free play world that could be hooked.
+            local function scanForWorlds()
+                local ok, items = false, nil
+                local found = false
+
+                if type(filtergc) == 'function' then
+                    ok, items = pcall(filtergc, 'table', {Keys = {'car', 'ball', 'pads', 'tickBodies'}}, false)
+                elseif type(getgc) == 'function' then
+                    ok, items = pcall(getgc, true)
+                end
+                if not ok or type(items) ~= 'table' then
+                    return false
+                end
+
+                for _, item in items do
+                    if type(item) == 'table' and rawget(item, 'car') and rawget(item, 'ball') and rawget(item, 'pads') and rawget(item, 'tickBodies') then
+                        local meta = getmetatable(item)
+
+                        -- A class that is locked against changes cannot be hooked, but its worlds can.
+                        if hookWorld(type(meta) == 'table' and meta.__index) then
+                            worldKnown = true
+                            found = true
+                        elseif hookWorld(item) then
+                            found = true
+                        end
+                    end
+                end
+
+                return found
+            end
+            local function acquireWorld()
+                local now = os.clock()
+
+                if game.PlaceId ~= TURBO_SOCCER or now < worldLookAt or now - lastProgress < 2 then
+                    return
+                end
+
+                worldLookAt = now + 3
+                worldScanAt = worldScanAt or now + 3
+
+                task.spawn(function()
+                    local good, why = pcall(function()
+                        local scripts = LP:FindFirstChild('PlayerScripts')
+                        local holders = scripts and scripts:GetDescendants() or {}
+
+                        table.insert(holders, RS:FindFirstChild('Shared'))
+
+                        for _, holder in holders do
+                            local sim = holder.Name == 'Shared' and holder:FindFirstChild('Sim')
+                            local module = sim and sim:FindFirstChild('World')
+
+                            if module and hookWorld(require(module)) then
+                                worldKnown = true
+                            end
+                        end
+
+                        -- Searching the memory freezes the game for a moment. It is only needed when the class is not
+                        -- known, or when the game reads the controls and still nothing moves here.
+                        local needed = not worldInUse and (not worldKnown or now - lastReadAt < 1)
+
+                        if needed and now >= worldScanAt and waitState() ~= 'Waiting for round' then
+                            local before = #hooked
+
+                            worldMissing = not scanForWorlds() and not worldKnown
+                            worldScanGap = #hooked > before and 3 or math.min(worldScanGap * 2, 60)
+                            worldScanAt = now + worldScanGap
+                        end
+                    end)
+
+                    if not good then
                         failure, failureAt = tostring(why), os.clock()
 
                         warnOnce(why)
@@ -1781,7 +2032,7 @@ local function startBot(modelText)
                 local now = os.clock()
                 local inRoundPause = (P and P.arena and P.arena.phase ~= 'play') or (lastMatchSnapshotAt > 0 and now - lastMatchSnapshotAt < 14 and not P)
                 local timeout = inRoundPause and 12 or 2.5
-                local progressAt = lastProgress > 0 and lastProgress or attachedAt
+                local progressAt = matchProgress > 0 and matchProgress or attachedAt
 
                 if progressAt <= 0 or now - progressAt < timeout or now - lastResyncAttempt < 5 then
                     return
@@ -1816,10 +2067,28 @@ local function startBot(modelText)
                 P, Input, Prediction, refreshGame = nil, nil, nil, nil
                 identity, arenaIdentity, carIdentity = nil, nil, nil
                 lastObservedPhase = nil
-                lastProgress = now
+                lastProgress, matchProgress = now, now
+                worldLookAt, worldInUse, worldKnown = 0, false, false
             end
 
             local padArena, padSource, pads
+
+            -- The network never trained alone and an empty opponent slot confuses it. In simulated solo play it
+            -- scores 1.6 goals a minute that way, and 13 when it sees a car parked at its own goal.
+            local function parkedCar(side)
+                local forward, up = vector.create(0, -side, 0), vector.create(0, 0, 1)
+
+                return {
+                    pos = vector.create(0, 4608 * side, 17),
+                    vel = vector.zero,
+                    angVel = vector.zero,
+                    rot = {forward = forward, up = up, right = vector.cross(up, forward)},
+                    boost = 0,
+                    isOnGround = true,
+                }
+            end
+
+            local parkedBlue, parkedOrange = parkedCar(-1), parkedCar(1)
 
             local function snapshot()
                 if refreshGame then
@@ -1835,7 +2104,7 @@ local function startBot(modelText)
                 if not arena or not car then
                     return nil, waitState()
                 end
-                if blocked then
+                if blocked and not P.freePlay then
                     return nil, waitState()
                 end
                 if arena:IsBallScored() then
@@ -1886,7 +2155,7 @@ local function startBot(modelText)
                     tick = P.tick,
                     ball = ball,
                     own = st,
-                    opponent = opponent,
+                    opponent = opponent or (car.team == 1 and parkedOrange or parkedBlue),
                     team = car.team,
                 }
             end
@@ -1961,7 +2230,7 @@ local function startBot(modelText)
 
             -- Called for every physics tick with the controls the game is about to use.
             drive = function(controls)
-                if not enabled or not ready or manualOverride or blocked or typing or not P or not P.tick or type(controls) ~= 'table' then
+                if not enabled or not ready or manualOverride or typing or not P or not P.tick or (blocked and not P.freePlay) or type(controls) ~= 'table' then
                     return controls
                 end
 
@@ -2010,6 +2279,9 @@ local function startBot(modelText)
                 if os.clock() - failureAt < 2 then
                     return 'Data error \u{b7} ' .. failure:gsub('^.-:%d+: ', ''):sub(1, 60)
                 end
+                if worldMissing and waiting == 'Waiting for match' then
+                    return 'Waiting for match \u{b7} Free play not found'
+                end
 
                 return waiting
             end
@@ -2027,6 +2299,7 @@ local function startBot(modelText)
 
                 rebindTurboIfStalled()
                 acquire()
+                acquireWorld()
 
                 if action and not actionFresh(os.clock()) then
                     action = nil
@@ -2054,7 +2327,7 @@ local function startBot(modelText)
 
                     return
                 end
-                if Input and lastProgress > 0 and os.clock() - lastProgress > 0.8 then
+                if lastProgress > 0 and os.clock() - lastProgress > 0.8 then
                     if action or decision then
                         reset()
                     end
@@ -2078,7 +2351,7 @@ local function startBot(modelText)
                     if action and os.clock() - statusAt >= 0.25 then
                         statusAt = os.clock()
 
-                        status(string.format('ON - Playing - %.0f FPS - %.1f ms per decision - %.0f%% on time', 1 / math.max(averageFrame, 0.001), workTime * 1000, onTime * 100))
+                        status(string.format('ON - Playing%s - %.0f FPS - %.1f ms per decision - %.0f%% on time', P.freePlay and ' in free play' or '', 1 / math.max(averageFrame, 0.001), workTime * 1000, onTime * 100))
                     end
                 end)
 
