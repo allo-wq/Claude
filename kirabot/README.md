@@ -1,0 +1,110 @@
+# KiraBot for Turbo Soccer
+
+Neural-network autoplay for the Roblox game Turbo Soccer (place 101880234193261). `KiraBot.lua` is a
+self-contained replacement for `KIRABOT_MENU_MODIFIE.lua.txt`: same network, same menu, same global functions.
+
+## Start
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/allo-wq/Claude/refs/heads/claude/tender-franklin-4wqmlj/kirabot/KiraBot.lua"))()
+```
+
+The file is 14.7 MB. This version downloads it once and starts from the executor's workspace folder afterwards
+(delete `KiraBot.lua` there to get an update):
+
+```lua
+local url, file = "https://raw.githubusercontent.com/allo-wq/Claude/refs/heads/claude/tender-franklin-4wqmlj/kirabot/KiraBot.lua", "KiraBot.lua"
+local source = isfile(file) and readfile(file) or game:HttpGet(url)
+local run = assert(loadstring(source))
+writefile(file, source)
+run()
+```
+
+| Key | Action |
+| --- | --- |
+| F6 | start / stop |
+| F7 | unload (removes the hooks and the menu) |
+| F8 | hide / show the menu |
+
+The title bar and the round K button can be dragged with the mouse or a finger. The status line shows what the
+bot is doing. In `Playing - 60 FPS - 2.4 ms per decision - 100% on time` the last number is the share of
+decisions that were ready on the right tick. If it stays well below 100%, the device is too slow for the
+current graphics settings.
+
+## What is different from the original
+
+**Playing**
+
+- An action now starts exactly 7 physics ticks after the look it is based on, at any frame rate, as long as the
+  device can finish the decision in that time. In the original the delay depended on the speed of the device.
+- At a kickoff the first action starts on the first live tick.
+- In 2v2 and 3v3 the network, which has room for one opponent, is shown the opponent that can reach the ball
+  first. The original always showed the one with the lowest number.
+- When the server corrects the game and recent ticks are simulated again, they repeat the input that was sent
+  for them.
+- When the game's jump timer cannot be read, the script counts the time itself. The original raised an error
+  and let go of the controls in the air.
+
+**Speed**
+
+- The model is stored as base64 instead of decimal text. The numbers are bit for bit the same.
+- The network skips every multiplication by zero, which is about two thirds of them. The work is spread over
+  the frames that are left before the action is due.
+- The original hooked the game again and scanned the whole memory every few seconds while it waited for a match.
+  This version hooks again only when the game has replaced its modules.
+
+**Menu**
+
+- Real status instead of "SYSTEM ONLINE": loading progress, waiting, playing, errors.
+- F6 / F7 / F8, dragging, an UNLOAD button, and a readable size on phones.
+
+## Measurements
+
+Both complete scripts in Luau 0.751 on a 2.1 GHz server CPU:
+
+| | Original | This version |
+| --- | --- | --- |
+| Download | 34.7 MB | 14.7 MB |
+| Freeze while `loadstring` compiles the script | 0.2 s | 0.1 s |
+| Work while loading after that | 4.0 - 4.3 s | 0.5 - 0.6 s |
+| Longest freeze during that work | 0.31 s | 0.01 s |
+| Memory kept after loading | 48 MB | 15 MB |
+| Work per decision, interpreter | 15 - 18 ms | about 3 ms |
+| Work per decision, native code | 13 - 14 ms | about 1 ms |
+
+Native code needs an executor that supports `--!native`. Without it the script runs in the interpreter.
+
+Goals in simulated matches (RocketSim physics, the same network on both sides) of this version against the
+original. Both players are C++ copies. In replays the copies sent the same input as the real scripts on every
+tick; for the original that was checked at 60 FPS (8, 12, 20 and 40 ms), 30 FPS (20 ms), 144 and 240 FPS (7 ms).
+The first column is what the original needs per decision on the device. Lines with about 250 goals are accurate
+to 6 percentage points:
+
+| Device | Mode | This version - original |
+| --- | --- | --- |
+| 60 FPS, 7 ms | 1v1 | 152 - 108 |
+| 60 FPS, 11 ms | 1v1 | 159 - 86 |
+| 60 FPS, 20 ms | 1v1 | 701 - 727 (no difference: here the original happens to act after 6 ticks) |
+| 60 FPS, 33 ms | 1v1 | 245 - 46 |
+| 144 FPS, 7 ms | 1v1 | 171 - 91 |
+| 240 FPS, 7 ms | 1v1 | 188 - 78 |
+| 30 FPS, 20 ms | 1v1 | 388 - 7 |
+| 60 FPS, 11 ms | 2v2 | 304 - 55 |
+| 60 FPS, 20 ms | 2v2 | 321 - 88 |
+| 60 FPS, 20 ms | 3v3 | 159 - 35 |
+
+## What was tested, and what was not
+
+The complete script was run outside the game, against a stand-in for Roblox and for the game's modules that
+plays back simulated matches. Its input was the same as that of a reference player on every tick, at 30 to
+240 FPS, for both teams, in 1v1, 2v2 and 3v3. The same was true when the script ran as native code.
+
+**It has not been run in the live game.** The names of the game's modules and fields were taken over from the
+original script. If an update of the game has changed them, the status line shows "Data error" with the reason, or
+stays at "Waiting for match" during a match. That the game's physics behaves like RocketSim is an assumption.
+
+## Changing the code
+
+Edit `src/KiraBot.code.lua` (the script without the model), then run `python3 build.py`. It takes the model out
+of the existing `KiraBot.lua`, checks it and writes the file again. `python3 build.py KIRABOT_MENU_MODIFIE.lua.txt`
+takes the model from the original file instead.
