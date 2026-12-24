@@ -330,6 +330,11 @@ local ACTION_DELAY = 7
 local RUSH_LIMIT = 0.012
 local HISTORY = 128
 
+-- The network is a file of its own. It is downloaded once and then kept in the executor's workspace folder.
+local MODEL_URL = 'https://raw.githubusercontent.com/allo-wq/Claude/refs/heads/claude/tender-franklin-4wqmlj/kirabot/KiraBot.model'
+local MODEL_FILE = 'KiraBot-@MODEL_ID@.model'
+local MODEL_BYTES, MODEL_SUM = @MODEL_BYTES@, @MODEL_SUM@
+
 local alive, enabled, ready = true, false, false
 
 local connections = {}
@@ -581,7 +586,7 @@ env.TikiBotUnload = unload
 
 connect(gui.Destroying, unload)
 
-local function startBot(modelText)
+local function startBot()
     local network
 
     while alive do
@@ -609,7 +614,6 @@ local function startBot(modelText)
                     {512, 90},
                 }
 
-                Policy.bytes = 10955112
                 Policy.actions = {}
 
                 for _, throttle in {
@@ -688,9 +692,9 @@ local function startBot(modelText)
                         first[code], second[code], third[code], fourth[code] = value * 262144, value * 4096, value * 64, value
                     end
 
-                    local bytes, offset = buffer.create(Policy.bytes), 0
+                    local bytes, offset, sum = buffer.create(MODEL_BYTES), 0, 0
                     local byte, write = string.byte, buffer.writeu32
-                    local bor, lshift, rshift = bit32.bor, bit32.lshift, bit32.rshift
+                    local bor, lshift, rshift, swap = bit32.bor, bit32.lshift, bit32.rshift, bit32.byteswap
 
                     for line in string.gmatch(text, '[^\r\n]+') do
                         for i = 1, #line, 16 do
@@ -700,17 +704,20 @@ local function startBot(modelText)
                             local three = first[j] + second[k] + third[l] + fourth[m]
                             local four = first[n] + second[o] + third[p] + fourth[q]
 
-                            write(bytes, offset, bor(lshift(one, 8), rshift(two, 16)))
-                            write(bytes, offset + 4, bor(lshift(two, 16), rshift(three, 8)))
-                            write(bytes, offset + 8, bor(lshift(three, 24), four))
+                            local x, y, z = bor(lshift(one, 8), rshift(two, 16)), bor(lshift(two, 16), rshift(three, 8)), bor(lshift(three, 24), four)
 
+                            write(bytes, offset, swap(x))
+                            write(bytes, offset + 4, swap(y))
+                            write(bytes, offset + 8, swap(z))
+
+                            sum += x + y + z
                             offset += 12
                         end
 
-                        checkpoint('Unpacking model', offset / Policy.bytes)
+                        checkpoint('Unpacking model', offset / MODEL_BYTES)
                     end
 
-                    assert(offset == Policy.bytes, 'Model data is incomplete')
+                    assert(offset == MODEL_BYTES and sum == MODEL_SUM, 'Model data is damaged')
 
                     return bytes
                 end
@@ -719,29 +726,31 @@ local function startBot(modelText)
                 function Policy.load(text, checkpoint)
                     local bytes = Policy.decode(text, checkpoint)
                     local layers, offset = {}, 0
-                    local read = buffer.readf32
+                    local values = table.create(1024, 0)
 
                     for index, spec in specs do
                         local inputs, outputs = spec[1], spec[2]
-                        local groups = math.ceil(outputs / 3)
+                        local groups, blocks = math.ceil(outputs / 3), math.ceil(outputs / 32)
 
-                        local function pack(at, step)
+                        local function pack()
                             local packed = table.create(groups)
 
                             for group = 1, groups do
-                                local row = (group - 1) * 3
+                                local row = group * 3
 
-                                packed[group] = create(read(bytes, at + row * step), row + 1 < outputs and read(bytes, at + (row + 1) * step) or 0, row + 2 < outputs and read(bytes, at + (row + 2) * step) or 0)
+                                packed[group] = create(values[row - 2], row - 1 <= outputs and values[row - 1] or 0, row <= outputs and values[row] or 0)
                             end
 
                             return packed
                         end
                         local function packNext()
-                            local packed = pack(offset, 4)
+                            for row = 1, outputs do
+                                values[row] = buffer.readf32(bytes, offset + (row - 1) * 4)
+                            end
 
                             offset += outputs * 4
 
-                            return packed
+                            return pack()
                         end
 
                         local layer = {
@@ -751,13 +760,24 @@ local function startBot(modelText)
                             y = table.create(groups, zero),
                         }
 
+                        -- One byte per weight, and every 32 weights share a scale. See build.py.
                         for input = 1, inputs do
-                            layer.columns[input] = pack(offset + (input - 1) * 4, inputs * 4)
+                            local at = offset + blocks * 2 - 1
+
+                            for block = 0, blocks - 1 do
+                                local code = buffer.readu16(bytes, offset + block * 2)
+                                local scale = (2048 + code % 2048) * 2 ^ (code // 2048 - 36)
+
+                                for row = block * 32 + 1, math.min(block * 32 + 32, outputs) do
+                                    values[row] = buffer.readi8(bytes, at + row) * scale
+                                end
+                            end
+
+                            layer.columns[input] = pack()
+                            offset += blocks * 2 + outputs
 
                             checkpoint('Preparing network', (index - 1 + input / inputs) / #specs)
                         end
-
-                        offset += inputs * outputs * 4
 
                         layer.bias = packNext()
 
@@ -769,7 +789,7 @@ local function startBot(modelText)
                         layers[index] = layer
                     end
 
-                    assert(offset == Policy.bytes, 'Model layout mismatch')
+                    assert(MODEL_BYTES - offset < 12, 'Model layout mismatch')
 
                     return setmetatable({
                         layers = layers,
@@ -1750,8 +1770,41 @@ local function startBot(modelText)
             end
 
             if not network then
-                network = Policy.load(modelText, loading)
-                modelText = nil
+                local kept, text = pcall(readfile, MODEL_FILE)
+
+                if kept and type(text) == 'string' then
+                    kept, network = pcall(Policy.load, text, loading)
+                    network = kept and network or nil
+                end
+
+                while alive and not network do
+                    status('Downloading the network (4 MB, only the first time)...')
+
+                    local got, answer = pcall(function()
+                        return game:HttpGet(MODEL_URL)
+                    end)
+
+                    if alive then
+                        local good, result = got, answer
+
+                        if got then
+                            good, result = pcall(Policy.load, answer, loading)
+                        end
+                        if good then
+                            network = result
+
+                            pcall(writefile, MODEL_FILE, answer)
+                        elseif alive then
+                            warn('[TIKI TIKI] ' .. tostring(result))
+                            status('Download failed \u{b7} Trying again...')
+                            task.wait(3)
+                        end
+                    end
+                end
+
+                if not alive then
+                    error('Unloaded', 0)
+                end
 
                 -- The first pass is slower than usual, so the second one is the estimate.
                 for _ = 1, 2 do
@@ -2990,4 +3043,4 @@ local function startBot(modelText)
 end
 
 showControls(UiSettings)
-task.spawn(startBot, [=[@MODEL@]=])
+task.spawn(startBot)

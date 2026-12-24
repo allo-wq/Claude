@@ -1,7 +1,7 @@
 # KiraBot for Turbo Soccer
 
 Neural-network autoplay for the Roblox game Turbo Soccer (place 101880234193261). `KiraBot.lua` is a
-self-contained replacement for `KIRABOT_MENU_MODIFIE.lua.txt`: same network, same menu, same global functions.
+replacement for `KIRABOT_MENU_MODIFIE.lua.txt`: same network, same menu, same global functions.
 
 ## Start
 
@@ -9,16 +9,10 @@ self-contained replacement for `KIRABOT_MENU_MODIFIE.lua.txt`: same network, sam
 loadstring(game:HttpGet("https://raw.githubusercontent.com/allo-wq/Claude/refs/heads/claude/tender-franklin-4wqmlj/kirabot/KiraBot.lua"))()
 ```
 
-The file is 14.7 MB. This version downloads it once and starts from the executor's workspace folder afterwards
-(delete `KiraBot.lua` there to get an update):
-
-```lua
-local url, file = "https://raw.githubusercontent.com/allo-wq/Claude/refs/heads/claude/tender-franklin-4wqmlj/kirabot/KiraBot.lua", "KiraBot.lua"
-local source = isfile(file) and readfile(file) or game:HttpGet(url)
-local run = assert(loadstring(source))
-writefile(file, source)
-run()
-```
+The script is 0.12 MB. On the first start it downloads the network, `KiraBot.model` (3.9 MB), and keeps it in the
+executor's workspace folder as `KiraBot-bb8b5bd5.model`. Later starts do not download it again. An executor that
+cannot write files downloads it every time. The menu is there before the download and shows its progress. A damaged
+or incomplete file is noticed and downloaded again.
 
 | Key | Action |
 | --- | --- |
@@ -74,8 +68,8 @@ car bodies.
 In normal play the bot mostly shoots before a musty is possible. F4 or the button MUSTY PRACTICE turns on a
 practice mode for free play: whenever the car drives toward the goal, the script puts the ball in front of it, and
 a musty follows. The status line counts, for example `Musty practice - 5 of 7 hit` (hits of all jumps). In
-simulated free play it made 11 hits a minute, 355 of 425 jumps, 280 of the hits with the tail. In matches it does
-nothing.
+simulated free play 1251 of 1693 jumps hit the ball in 192 minutes, about 6 a minute, and 570 of those hits were made
+with the tail. In matches it does nothing.
 
 The practice mode writes the ball's `pos`, `vel` and `angVel` in the free play world. Whether the game accepts that
 has not been tried in the live game. If it does not, the mode turns itself off and the status line says "Musty
@@ -102,7 +96,8 @@ measured in Turbo Soccer.
 
 **Speed**
 
-- The model is stored as base64 instead of decimal text. The numbers are bit for bit the same.
+- The network is stored with 8 bits per weight instead of 32 and in a file of its own. It played 485 - 476 against
+  the exact weights in 480 simulated minutes of 1v1, which is no measurable difference.
 - The network skips every multiplication by zero, which is about two thirds of them. The work is spread over
   the frames that are left before the action is due.
 - The original hooked the game again and scanned the whole memory every few seconds while it waited for a match.
@@ -119,8 +114,8 @@ Both complete scripts in Luau 0.751 on a 2.1 GHz server CPU:
 
 | | Original | This version |
 | --- | --- | --- |
-| Download | 34.7 MB | 14.7 MB |
-| Freeze while `loadstring` compiles the script | 0.2 s | 0.1 s |
+| Download, first start | 34.7 MB | 4.1 MB |
+| Download, later starts | 34.7 MB | 0.12 MB |
 | Work while loading after that | 4.0 - 4.3 s | 0.5 - 0.6 s |
 | Longest freeze during that work | 0.31 s | 0.01 s |
 | Memory kept after loading | 48 MB | 15 MB |
@@ -162,6 +157,6 @@ a match or free play. That the game's physics behaves like RocketSim is an assum
 
 ## Changing the code
 
-Edit `src/KiraBot.code.lua` (the script without the model), then run `python3 build.py`. It takes the model out
-of the existing `KiraBot.lua`, checks it and writes the file again. `python3 build.py KIRABOT_MENU_MODIFIE.lua.txt`
-takes the model from the original file instead.
+Edit `src/KiraBot.code.lua`, then run `python3 build.py`. It writes `KiraBot.lua` and puts the size, checksum and id
+of `KiraBot.model` into it. `python3 build.py KIRABOT_MENU_MODIFIE.lua.txt` makes `KiraBot.model` again from the
+original file and needs numpy. The address of the model is `MODEL_URL` at the top of the source.
