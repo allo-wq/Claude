@@ -396,6 +396,9 @@ local failure, failureAt = nil, -math.huge
 -- In free play the bot writes into the game's own input table. This clears what it left there.
 local heldControls
 
+-- The musty flick that is being prepared or flown, see Musty below.
+local flick = {flying = false, watched = 0, rest = 0, tick = -1}
+
 local function releaseControls()
     local controls = heldControls
 
@@ -413,6 +416,7 @@ local function reset()
     nextTick = 0
     actionStarted = 0
     newestTick = -1
+    flick.flying, flick.watched, flick.rest = false, 0, 0
 
     for i = 1, 8 do
         previous[i] = 0
@@ -1185,6 +1189,462 @@ local function startBot(modelText)
                 end
 
                 return Observation
+            end)()
+            -- Musty flick: jump, turn the car back under boost, backflip, and the tail whips the ball away.
+            -- The network does not know the move. The bot tries out a few ways to fly it on every tick, in a
+            -- small copy of the physics, and flies the best one. The move is planned in the upright plane
+            -- through the car's heading: h is forward, z is up, s is sideways.
+            local Musty = (function()
+                local Musty = {}
+
+                -- Car, ball and arena as in RocketSim (standard Rocket League car). Not measured in Turbo Soccer.
+                local DT = TICK_TIME
+                local BOX_H, BOX_Z = 13.8757, 20.755
+                local HALF_H, HALF_S, HALF_Z = 60.25, 43.35, 19.33
+                local RADIUS, REACH = 91.25, 92.55
+                local WHEELS = {{51.25, 25.9}, {-33.75, 29.5}}
+                local WHEEL_DROP = 27
+                local CAR_MASS, BALL_MASS = 1 / 180, 1 / 30
+                local CAR_SPIN = 1 / (60 * (HALF_H * HALF_H + HALF_Z * HALF_Z))
+                local BALL_SPIN = 1 / (12 * RADIUS * RADIUS)
+                local GRAVITY, BOOST, JUMP, JUMP_KICK = 650, 1058.33, 1458.333, 292
+                local DRAG = 0.97 ^ DT
+                local GOAL_LINE = 5120
+
+                -- Tuned in simulated solo play and matches.
+                local MIN_VALUE = 1000
+                local WATCH_TICKS = 6
+                local REST_TICKS = 60
+                local TRIES_BEFORE, TRIES_AIR = 8, 6
+
+                local abs, sqrt, sin, cos, floor, ceil, clamp = math.abs, math.sqrt, math.sin, math.cos, math.floor, math.ceil, math.clamp
+
+                -- Where things are at the moment: car c, ball b, speeds v and u, nose angle, turn rates.
+                local ch, cz, cs, vh, vz, vs, angle, turn = 0, 0, 0, 0, 0, 0, 0, 0
+                local bh, bz, bs, uh, uz, us, spin = 0, 0, 0, 0, 0, 0, 0
+                local pushing, pushed = false, 0
+                -- Ticks of boost left in the tank.
+                local fuel = 0
+                -- The plane of the move.
+                local originX, originY, headX, headY, side = 0, 0, 0, 0, 1
+                -- The plan: nose angle to turn to, and the ticks for the jump button, the boost and the backflip.
+                local theta, hold, boostOn, boostOff, flip, value = 0, 0, 0, 0, 0, 0
+                local seed = 1
+
+                local function hitStrength(speed)
+                    if speed <= 500 then
+                        return 0.65
+                    elseif speed <= 2300 then
+                        return 0.65 - 0.1 * (speed - 500) / 1800
+                    elseif speed <= 4600 then
+                        return 0.55 - 0.25 * (speed - 2300) / 2300
+                    end
+
+                    return 0.3
+                end
+                local function pitchFor(target, nose, rate)
+                    return clamp((target - nose) * 6 - rate * 1.1, -1, 1)
+                end
+                -- Speed toward the goal, with a bonus for a ball that flies between the posts.
+                local function rate(bh, bz, bs, uh, uz, us)
+                    local y, speed = (originY + bh * headY + bs * headX) * side, (uh * headY + us * headX) * side
+
+                    if speed < 200 then
+                        return -500 + speed * 0.1
+                    end
+
+                    local time = (GOAL_LINE - y) / speed
+
+                    if time < 0 then
+                        return -500
+                    end
+
+                    local x = originX + bh * headX - bs * headY + (uh * headX - us * headY) * time
+                    local z = math.max(93, bz + uz * time - 325 * time * time)
+                    local miss = math.max(0, abs(x) - 780) + math.max(0, z - 530)
+
+                    return speed + (miss > 0 and -math.min(miss, 1500) or 600) - 250 * math.max(0, time - 1.2)
+                end
+                -- Flies a plan from tick t0 after the jump and returns what the flick is worth.
+                local function try(theta, hold, boostOn, boostOff, flip, t0)
+                    local ch, cz, cs, vh, vz, vs, angle, turn = ch, cz, cs, vh, vz, vs, angle, turn
+                    local bh, bz, bs, uh, uz, us, spin = bh, bz, bs, uh, uz, us, spin
+                    local pushing, pushed = pushing, pushed
+                    local flipped, flipTicks, lastPush, hitAt = false, 0, -9, nil
+
+                    boostOff = math.min(boostOff, math.max(boostOn, t0) + fuel)
+
+                    for t = t0, flip + 89 do
+                        local pitch = t < flip and pitchFor(theta, angle, turn) or 1
+                        local c, s = cos(angle), sin(angle)
+                        local ah, az, spinUp = 0, -GRAVITY, 224
+
+                        if not flipped or flipTicks >= 78 then
+                            if flipped and flipTicks < 114 then
+                                pitch = 0
+                            end
+
+                            spinUp = (130 * pitch - 30 * turn * (1 - abs(pitch))) * 0.0958738
+                        end
+                        if pushing then
+                            pushing = pushed < 3 or (t < hold and pushed < 24)
+                        end
+                        if pushing then
+                            local push = JUMP * (pushed < 3 and 0.62 or 1)
+
+                            ah -= s * push
+                            az += c * push
+                            pushed += 1
+                        end
+                        if t == flip then
+                            -- With the nose straight up the push of the flip has no clear direction.
+                            if abs(c) < 0.2 or angle < 1.2 then
+                                return -1000
+                            end
+
+                            local forward = vh * c + vz * s
+                            local kick = -500
+
+                            if abs(forward) < 100 or forward >= 0 then
+                                kick = -500 * ((1.5 * (abs(forward) / 2300) + 1) * 16 / 15)
+                            end
+
+                            vh += c >= 0 and kick or -kick
+                            flipped = true
+                        end
+                        if flipped then
+                            flipTicks += 1
+
+                            if flipTicks <= 78 and flipTicks >= 18 and (vz < 0 or flipTicks < 25) then
+                                vz *= 0.65
+                            end
+                        end
+                        if t >= boostOn and t < boostOff then
+                            ah += c * BOOST
+                            az += s * BOOST
+                        end
+
+                        vh += ah * DT
+                        vz += az * DT
+                        turn += spinUp * DT
+                        uz -= GRAVITY * DT
+                        uh *= DRAG
+                        uz *= DRAG
+                        us *= DRAG
+
+                        -- The ball as the car sees it.
+                        local dh, dz = bh - ch, bz - cz
+                        local lh, lz, ls = dh * c + dz * s, -dh * s + dz * c, bs - cs
+
+                        if not hitAt then
+                            -- A ball on the wheels gives grip instead of a hit.
+                            for _, wheel in WHEELS do
+                                local wh, ws, wz = lh - wheel[1], abs(ls) - wheel[2], lz - clamp(lz, -WHEEL_DROP, 20)
+
+                                if wh * wh + ws * ws + wz * wz < RADIUS * RADIUS then
+                                    return -1000
+                                end
+                            end
+                        end
+
+                        lh -= BOX_H
+                        lz -= BOX_Z
+
+                        local ph, pz = clamp(lh, -HALF_H, HALF_H), clamp(lz, -HALF_Z, HALF_Z)
+                        local eh, ez, es = lh - ph, lz - pz, ls - clamp(ls, -HALF_S, HALF_S)
+                        local distance, flat = sqrt(eh * eh + ez * ez + es * es), sqrt(eh * eh + ez * ez)
+
+                        if distance <= REACH and flat > 1e-3 then
+                            local beforeH, beforeZ = uh, uz
+                            local rvh, rvz, rvs = uh - vh, uz - vz, us - vs
+                            local nh, nz = (eh * c - ez * s) / flat, (eh * s + ez * c) / flat
+
+                            ph += BOX_H
+                            pz += BOX_Z
+
+                            -- From the car and from the ball to the point where they touch.
+                            local rh, rz = ph * c - pz * s, ph * s + pz * c
+                            local qh, qz = -nh * RADIUS, -nz * RADIUS
+                            local slack = math.max(0, distance - 92.05) / DT
+                            local wh, wz = (uh - spin * qz) - (vh - turn * rz), (uz + spin * qh) - (vz + turn * rh)
+                            local closing = wh * nh + wz * nz + slack
+
+                            wh += slack * nh
+                            wz += slack * nz
+
+                            if closing < 0 then
+                                local k11 = CAR_MASS + BALL_MASS + CAR_SPIN * rz * rz + BALL_SPIN * qz * qz
+                                local k22 = CAR_MASS + BALL_MASS + CAR_SPIN * rh * rh + BALL_SPIN * qh * qh
+                                local k12 = -CAR_SPIN * rh * rz - BALL_SPIN * qh * qz
+                                local det = k11 * k22 - k12 * k12
+                                local jh, jz = -(k22 * wh - k12 * wz) / det, -(k11 * wz - k12 * wh) / det
+                                local press, slide = jh * nh + jz * nz, jz * nh - jh * nz
+
+                                if press < 0 or abs(slide) > 2 * press then
+                                    local grip = slide > 0 and 2 or -2
+                                    local gh, gz = nh - grip * nz, nz + grip * nh
+                                    local give = (k11 * gh + k12 * gz) * nh + (k12 * gh + k22 * gz) * nz
+
+                                    if give <= 1e-6 then
+                                        gh, gz, give = nh, nz, CAR_MASS + BALL_MASS
+                                    end
+
+                                    jh, jz = -closing / give * gh, -closing / give * gz
+                                end
+
+                                uh += jh * BALL_MASS
+                                uz += jz * BALL_MASS
+                                vh -= jh * CAR_MASS
+                                vz -= jz * CAR_MASS
+                                spin += BALL_SPIN * (qh * jz - qz * jh)
+                                turn -= CAR_SPIN * (rh * jz - rz * jh)
+                            end
+                            -- Rocket League adds a push away from the car to every hit.
+                            if t > lastPush + 1 then
+                                lastPush = t
+
+                                local speed = math.min(sqrt(rvh * rvh + rvz * rvz + rvs * rvs), 4600)
+                                local hh, hz, hs = dh, dz * 0.35, ls
+                                local length = sqrt(hh * hh + hz * hz + hs * hs)
+
+                                if length > 1e-3 then
+                                    local along = (hh * c + hz * s) * 0.35
+
+                                    hh -= along * c
+                                    hz -= along * s
+                                    length = sqrt(hh * hh + hz * hz + hs * hs)
+
+                                    local push = speed * hitStrength(speed) / length
+
+                                    uh += hh * push
+                                    uz += hz * push
+                                    us += hs * push
+                                end
+                            end
+                            if closing < 0 and not hitAt and t > flip + 8 and (uh - beforeH) ^ 2 + (uz - beforeZ) ^ 2 > 3600 then
+                                hitAt = t
+                            end
+                        end
+
+                        local speed = sqrt(vh * vh + vz * vz)
+
+                        if speed > 2300 then
+                            vh *= 2300 / speed
+                            vz *= 2300 / speed
+                        end
+
+                        ch += vh * DT
+                        cz += vz * DT
+                        cs += vs * DT
+                        angle += turn * DT
+                        turn = clamp(turn, -5.5, 5.5)
+                        bh += uh * DT
+                        bz += uz * DT
+                        bs += us * DT
+
+                        if hitAt and t >= hitAt + 5 then
+                            break
+                        end
+                        if bz < 92 and uz < 0 then
+                            bz = 92
+                            uz *= -0.6
+                            uh *= 0.97
+                        end
+                        if not hitAt and cz < 45 and t > 30 then
+                            break
+                        end
+                    end
+
+                    return hitAt and rate(bh, bz, bs, uh, uz, us) or -1000
+                end
+                local function between(low, high)
+                    seed = seed * 16807 % 2147483647
+
+                    return low + (high - low) * (seed % 1000) / 1000
+                end
+                local function ticks(low, high)
+                    local number = between(low, high)
+
+                    return number < 0 and ceil(number) or floor(number)
+                end
+                -- Keeps the best of the plan so far, small changes to it and new plans.
+                local function improve(t0, tries, holdFree)
+                    value = try(theta, hold, boostOn, boostOff, flip, t0)
+
+                    for i = 0, tries - 1 do
+                        local newTheta, newHold, newOn, newOff, newFlip
+
+                        if i % 3 == 0 then
+                            newTheta, newHold, newOn = between(1.4, 2.8), ticks(6, 25), ticks(10, 80)
+                            newOff = newOn + ticks(0, 60)
+                            newFlip = ticks(50, 125)
+                        else
+                            local width = i % 3 == 1 and 1 or 0.3
+
+                            newTheta = theta + between(-0.3, 0.3) * width
+                            newHold = hold + ticks(-5 * width, 5 * width)
+                            newOn = boostOn + ticks(-12 * width, 12 * width)
+                            newOff = boostOff + ticks(-12 * width, 12 * width)
+                            newFlip = flip + ticks(-10 * width, 10 * width)
+                        end
+
+                        newHold = clamp(holdFree and newHold or hold, 3, 24)
+                        newTheta = clamp(newTheta, 0.5, 3)
+                        newFlip = clamp(newFlip, math.max(t0, newHold + 2), 135)
+                        newOff = math.max(newOff, newOn)
+
+                        local worth = try(newTheta, newHold, newOn, newOff, newFlip, t0)
+
+                        if worth > value then
+                            value, theta, hold, boostOn, boostOff, flip = worth, newTheta, newHold, newOn, newOff, newFlip
+                        end
+                    end
+                end
+                local function look(own, ball)
+                    local car, target = own.pos, ball.pos
+                    local forward = own.rot.forward
+
+                    ch = (car.x - originX) * headX + (car.y - originY) * headY
+                    cs = (car.y - originY) * headX - (car.x - originX) * headY
+                    cz = car.z
+                    vh = own.vel.x * headX + own.vel.y * headY
+                    vs = own.vel.y * headX - own.vel.x * headY
+                    vz = own.vel.z
+                    bh = (target.x - originX) * headX + (target.y - originY) * headY
+                    bs = (target.y - originY) * headX - (target.x - originX) * headY
+                    bz = target.z
+                    uh = ball.vel.x * headX + ball.vel.y * headY
+                    us = ball.vel.y * headX - ball.vel.x * headY
+                    uz = ball.vel.z
+                    angle = math.atan2(forward.z, forward.x * headX + forward.y * headY)
+
+                    if angle < -1.5 then
+                        angle += 2 * math.pi
+                    end
+
+                    turn = own.angVel.x * headY - own.angVel.y * headX
+                    spin = ball.angVel.x * headY - ball.angVel.y * headX
+                    fuel = floor(own.boost * 3.6)
+                end
+                -- Decides on the ground whether the ball is there for a musty.
+                local function worthIt(own, ball, team, jumpHeld)
+                    local rot = own.rot
+                    local offset, speed = ball.pos - own.pos, ball.vel - own.vel
+                    local ahead, right, above = vector.dot(offset, rot.forward), vector.dot(offset, rot.right), vector.dot(offset, rot.up)
+
+                    side = team == 1 and -1 or 1
+
+                    if not own.isOnGround or own.isJumping or flick.rest > 0 or rot.up.z <= 0.95 or ahead <= -120 or ahead >= 1500
+                        or abs(right) >= 90 + 0.15 * math.max(0, ahead) or above >= 700 or vector.magnitude(speed) >= 2600 or rot.forward.y * side <= 0.3 then
+                        flick.watched = 0
+
+                        return false
+                    end
+
+                    flick.watched += 1
+
+                    if flick.watched == 1 then
+                        seed = 1
+                        theta, hold, boostOn, boostOff, flip = 2.1, 18, 45, 80, 95
+                    end
+                    if flick.watched < WATCH_TICKS - 4 then
+                        return false
+                    end
+
+                    local forward = rot.forward
+                    local length = sqrt(forward.x * forward.x + forward.y * forward.y)
+
+                    originX, originY, headX, headY = own.pos.x, own.pos.y, forward.x / length, forward.y / length
+
+                    look(own, ball)
+
+                    vz += JUMP_KICK
+
+                    if above < 150 and ahead < 90 and ahead > -50 then
+                        uz = math.max(uz, vz * 1.35)
+                    end
+
+                    pushing, pushed = true, 0
+
+                    improve(0, TRIES_BEFORE, true)
+
+                    return flick.watched >= WATCH_TICKS and value >= MIN_VALUE and not jumpHeld
+                end
+                local function stop()
+                    flick.flying, flick.watched, flick.rest = false, 0, REST_TICKS
+                end
+
+                -- Returns the input for this tick while a musty is flown, otherwise nothing.
+                function Musty.step(tick, own, ball, team, jumpHeld)
+                    if tick ~= flick.tick + 1 then
+                        flick.flying, flick.watched = false, 0
+                    end
+
+                    flick.tick = tick
+
+                    if flick.rest > 0 then
+                        flick.rest -= 1
+                    end
+                    if not flick.flying then
+                        if not worthIt(own, ball, team, jumpHeld) then
+                            return nil
+                        end
+
+                        flick.flying, flick.time, flick.flipped, flick.lost = true, 0, nil, 0
+                    end
+
+                    local t = flick.time
+
+                    look(own, ball)
+
+                    if not flick.flipped and t >= 3 then
+                        pushing, pushed = own.isJumping, t
+
+                        if pushing == nil then
+                            pushing = t <= math.max(hold, 3)
+                        end
+
+                        improve(t, t == 3 and TRIES_AIR * 6 or TRIES_AIR, t <= 24 and pushing)
+
+                        flick.lost = value < 0 and flick.lost + 1 or 0
+
+                        -- No way to hit the ball any more: the network takes over and still has its flip.
+                        if flick.lost > 8 or (t > 12 and own.isOnGround) then
+                            stop()
+
+                            return nil
+                        end
+                    end
+                    if not flick.flipped and t >= flip then
+                        flick.flipped = t
+                    end
+
+                    local boost = t >= boostOn and t < boostOff and 1 or 0
+                    local jump = t < hold and 1 or 0
+                    local pitch = t < 1 and 0 or floor(pitchFor(theta, angle, turn) * 64 + 0.5) / 64
+
+                    if flick.flipped then
+                        jump = t < flick.flipped + 3 and 1 or 0
+                        pitch = 1
+
+                        local hit = t > flick.flipped + 8 and vector.magnitude(ball.vel - flick.ballVel) > 60
+
+                        if hit or t > flick.flipped + 70 or own.isOnGround then
+                            stop()
+
+                            if not hit then
+                                return nil
+                            end
+                        end
+                    end
+
+                    flick.ballVel = ball.vel
+                    flick.time = t + 1
+
+                    return {boost, 0, pitch, 0, 0, jump, boost, 0}
+                end
+
+                return Musty
             end)()
             local loadSlice = os.clock()
 
@@ -2074,7 +2534,7 @@ local function startBot(modelText)
             local padArena, padSource, pads
 
             -- The network never trained alone and an empty opponent slot confuses it. In simulated solo play it
-            -- scores 1.6 goals a minute that way, and 13 when it sees a car parked at its own goal.
+            -- scores 1.6 goals a minute that way, and 13 when it sees a car parked behind it, at the bot's goal.
             local function parkedCar(side)
                 local forward, up = vector.create(0, -side, 0), vector.create(0, 0, 1)
 
@@ -2269,10 +2729,25 @@ local function startBot(modelText)
                     action = nil
                 end
 
-                newestTick = tick
-                sentTick[slot], sentAction[slot] = tick, action or false
+                local sent = action or false
 
-                return action and withAction(controls, action) or controls
+                if sent then
+                    local last = (tick - 1) % HISTORY + 1
+                    local jumpHeld = sentTick[last] == tick - 1 and sentAction[last] and sentAction[last][6] > 0
+
+                    sent = Musty.step(tick, frame.own, frame.ball, frame.team, jumpHeld) or sent
+
+                    if sent ~= action then
+                        for i = 1, 8 do
+                            previous[i] = sent[i]
+                        end
+                    end
+                end
+
+                newestTick = tick
+                sentTick[slot], sentAction[slot] = tick, sent
+
+                return sent and withAction(controls, sent) or controls
             end
 
             local function explain(waiting)
@@ -2348,7 +2823,11 @@ local function startBot(modelText)
                     if decision and not decision.logits then
                         advance(decision, Controller.budget(math.max(workTime - decision.spent, 0.0003), decision.applyAt - frame.tick, averageFrame))
                     end
-                    if action and os.clock() - statusAt >= 0.25 then
+                    if flick.flying and action then
+                        statusAt = os.clock()
+
+                        status('ON - Playing' .. (P.freePlay and ' in free play' or '') .. ' - MUSTY FLICK')
+                    elseif action and os.clock() - statusAt >= 0.25 then
                         statusAt = os.clock()
 
                         status(string.format('ON - Playing%s - %.0f FPS - %.1f ms per decision - %.0f%% on time', P.freePlay and ' in free play' or '', 1 / math.max(averageFrame, 0.001), workTime * 1000, onTime * 100))

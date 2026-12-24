@@ -39,18 +39,44 @@ game's match system. The game steps a physics world of its own on the player's c
 second until the bot goes on in free play.
 
 The network never trained alone, and an empty place for the opponent confuses it. Without an opponent it is
-therefore shown a car that is parked at its own goal. In simulated solo play that raises it from 1.6 to 13 goals
+therefore shown a car that is parked behind it, at the bot's own goal. In simulated solo play that raises it from 1.6 to 13 goals
 a minute (about 190 minutes each).
 
 The names of the world's fields come from the source of
 [Nightline Research: Turbo Soccer](https://etherealhub.cc/research/turbo-soccer) by Night Studios
 (CC BY-NC-SA 4.0), an open-source bot that also drives in free play. Only the names were taken over, no code.
 
+## Musty flicks
+
+When the ball is close in front of the car and the way to the goal is good, the bot jumps, turns the nose up and
+back under boost, and backflips so that the tail whips the ball away. The status line shows `MUSTY FLICK`
+meanwhile. There is no key for it: the bot decides on its own.
+
+The network does not know the move, so it is planned separately. On every tick the bot tries out several ways to
+fly it in a small copy of the physics and flies the best one. If the ball gets out of reach before the backflip,
+the network takes over again.
+
+In simulated play (RocketSim physics):
+
+| | Musty hits | Result |
+| --- | --- | --- |
+| Free play, 64 minutes | 219 (3.4 a minute), 191 of them with the tail | 679 goals, 822 without the musty |
+| 1v1 against the version without it, 480 minutes | 187 (0.4 a minute), 142 of them with the tail | 467 - 489 goals (no measurable difference) |
+
+About half of the jumps in free play and a third in matches end in a musty hit. The others are given up in the
+air or miss. The move costs about 0.2 ms per physics tick while it is flown. It also worked in the simulator with
+gravity 5%, jump 7% and boost 10% weaker or stronger, with half the extra push on the ball, and with three other
+car bodies.
+
+The values for car, ball and arena are at the top of `Musty` in the source. They come from RocketSim and were not
+measured in Turbo Soccer.
+
 ## What is different from the original
 
 **Playing**
 
 - It also plays in free play. The original only knows matches.
+- It does musty flicks.
 - An action now starts exactly 7 physics ticks after the look it is based on, at any frame rate, as long as the
   device can finish the decision in that time. In the original the delay depended on the speed of the device.
 - At a kickoff the first action starts on the first live tick.
