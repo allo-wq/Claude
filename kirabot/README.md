@@ -22,6 +22,7 @@ run()
 
 | Key | Action |
 | --- | --- |
+| F4 | musty practice on / off (free play only) |
 | F6 | start / stop |
 | F7 | unload (removes the hooks and the menu) |
 | F8 | hide / show the menu |
@@ -67,6 +68,18 @@ About half of the jumps in free play and a third in matches end in a musty hit. 
 air or miss. The move costs about 0.2 ms per physics tick while it is flown. It also worked in the simulator with
 gravity 5%, jump 7% and boost 10% weaker or stronger, with half the extra push on the ball, and with three other
 car bodies.
+
+### Musty practice
+
+In normal play the bot mostly shoots before a musty is possible. F4 or the button MUSTY PRACTICE turns on a
+practice mode for free play: whenever the car drives toward the goal, the script puts the ball in front of it, and
+a musty follows. The status line counts, for example `Musty practice - 5 of 7 hit` (hits of all jumps). In
+simulated free play it made 11 hits a minute, 355 of 425 jumps, 280 of the hits with the tail. In matches it does
+nothing.
+
+The practice mode writes the ball's `pos`, `vel` and `angVel` in the free play world. Whether the game accepts that
+has not been tried in the live game. If it does not, the mode turns itself off and the status line says "Musty
+practice does not work here".
 
 The values for car, ball and arena are at the top of `Musty` in the source. They come from RocketSim and were not
 measured in Turbo Soccer.

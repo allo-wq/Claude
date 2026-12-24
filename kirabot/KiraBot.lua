@@ -158,7 +158,7 @@ local function showControls(config)
     create('TextLabel', {
         Name = 'MenuFooter', BackgroundTransparency = 1,
         Position = UDim2.fromOffset(190, 239), Size = UDim2.new(1, -215, 0, 18),
-        Text = touch and 'DRAG THE TITLE TO MOVE' or 'F6 START / STOP  •  F7 UNLOAD  •  F8 HIDE',
+        Text = touch and 'DRAG THE TITLE TO MOVE' or 'F4 MUSTY • F6 START / STOP • F7 UNLOAD • F8 HIDE',
         TextXAlignment = Enum.TextXAlignment.Center,
         Font = Enum.Font.GothamMedium, TextSize = 10, TextColor3 = Color3.fromRGB(120, 147, 171), ZIndex = 5,
     }, panel)
@@ -170,6 +170,14 @@ local function showControls(config)
     }, panel)
     create('UICorner', { CornerRadius = UDim.new(0, 7) }, unloadButton)
     create('UIStroke', { Color = Color3.fromRGB(62, 126, 190), Thickness = 1.4 }, unloadButton)
+
+    local mustyButton = create('TextButton', {
+        Name = 'MustyPractice', Text = 'MUSTY PRACTICE: OFF', Font = Enum.Font.GothamBold, TextSize = 11,
+        TextColor3 = Color3.fromRGB(239, 211, 157), BackgroundColor3 = Color3.fromRGB(17, 27, 43),
+        BorderSizePixel = 0, Position = UDim2.fromOffset(190, 261), Size = UDim2.fromOffset(170, 24), ZIndex = 5,
+    }, panel)
+    create('UICorner', { CornerRadius = UDim.new(0, 7) }, mustyButton)
+    create('UIStroke', { Color = Color3.fromRGB(62, 126, 190), Thickness = 1.4 }, mustyButton)
 
     local openButton = create('TextButton', {
         Name = 'OpenKiraMenu', Text = 'K', Font = Enum.Font.GothamBlack, TextSize = 25,
@@ -212,6 +220,14 @@ local function showControls(config)
         startStop.BackgroundColor3 = running and config.StopColor or config.StartColor
         statusLabel.Text = '●  ' .. text
         statusLabel.TextColor3 = color
+        local ok, practising = pcall(env.TikiBotIsMustyPractice)
+        practising = ok and practising
+        mustyButton.Text = practising and 'MUSTY PRACTICE: ON' or 'MUSTY PRACTICE: OFF'
+        mustyButton.BackgroundColor3 = practising and config.StopColor or Color3.fromRGB(17, 27, 43)
+    end
+    local function togglePractice()
+        pcall(function() env.TikiBotSetMustyPractice(not env.TikiBotIsMustyPractice()) end)
+        updateButton()
     end
     local function setBotRunning(on)
         local setState = env.TikiBotSetRunning
@@ -266,11 +282,13 @@ local function showControls(config)
     listen(closeButton.Activated, function() show(false) end)
     listen(openButton.Activated, function() if not openWasDragged() then show(true) end end)
     listen(unloadButton.Activated, unloadAll)
+    listen(mustyButton.Activated, togglePractice)
     listen(UserInputService.InputBegan, function(input, processed)
         if processed or UserInputService:GetFocusedTextBox() then return end
         if input.KeyCode == Enum.KeyCode.F6 then setBotRunning(not botIsRunning())
         elseif input.KeyCode == Enum.KeyCode.F7 then unloadAll()
-        elseif input.KeyCode == Enum.KeyCode.F8 then show(not panel.Visible) end
+        elseif input.KeyCode == Enum.KeyCode.F8 then show(not panel.Visible)
+        elseif input.KeyCode == Enum.KeyCode.F4 then togglePractice() end
     end)
 
     updateButton()
@@ -398,6 +416,8 @@ local heldControls
 
 -- The musty flick that is being prepared or flown, see Musty below.
 local flick = {flying = false, watched = 0, rest = 0, tick = -1}
+-- Musty practice: in free play the ball is put in front of the car again and again.
+local practice = {on = false, setup = 0, pause = 0, jumps = 0, hits = 0}
 
 local function releaseControls()
     local controls = heldControls
@@ -417,6 +437,7 @@ local function reset()
     actionStarted = 0
     newestTick = -1
     flick.flying, flick.watched, flick.rest = false, 0, 0
+    practice.setup, practice.pause, practice.placed = 0, 0, nil
 
     for i = 1, 8 do
         previous[i] = 0
@@ -454,6 +475,20 @@ local function setManualOverride(value)
 end
 
 env.TikiBotSetManualOverride = setManualOverride
+env.TikiBotSetMustyPractice = function(value)
+    if not alive then
+        return false
+    end
+
+    practice.on, practice.failed = value == true, nil
+    practice.setup, practice.pause, practice.placed = 0, 0, nil
+    practice.jumps, practice.hits = 0, 0
+
+    return true
+end
+env.TikiBotIsMustyPractice = function()
+    return alive and practice.on
+end
 env.TikiBotIsManualOverride = function()
     return alive and manualOverride
 end
@@ -497,6 +532,8 @@ unload = function()
     env.TikiBotIsRunning = nil
     env.TikiBotSetManualOverride = nil
     env.TikiBotIsManualOverride = nil
+    env.TikiBotSetMustyPractice = nil
+    env.TikiBotIsMustyPractice = nil
     env.TikiBotGetWaitState = nil
 
     gui:Destroy()
@@ -1215,6 +1252,7 @@ local function startBot(modelText)
                 local MIN_VALUE = 1000
                 local WATCH_TICKS = 6
                 local REST_TICKS = 60
+                local PRACTICE_PAUSE = 240
                 local TRIES_BEFORE, TRIES_AIR = 8, 6
 
                 local abs, sqrt, sin, cos, floor, ceil, clamp = math.abs, math.sqrt, math.sin, math.cos, math.floor, math.ceil, math.clamp
@@ -1591,6 +1629,7 @@ local function startBot(modelText)
                         end
 
                         flick.flying, flick.time, flick.flipped, flick.lost = true, 0, nil, 0
+                        practice.jumps += 1
                     end
 
                     local t = flick.time
@@ -1635,6 +1674,8 @@ local function startBot(modelText)
                             if not hit then
                                 return nil
                             end
+
+                            practice.hits += 1
                         end
                     end
 
@@ -1642,6 +1683,54 @@ local function startBot(modelText)
                     flick.time = t + 1
 
                     return {boost, 0, pitch, 0, 0, jump, boost, 0}
+                end
+
+                -- Puts the ball where a musty works well (tried out in simulated free play). Returns true while the
+                -- car has to roll straight on because the ball has just been put there.
+                function Musty.practice(own, ball, team, body)
+                    if flick.flying then
+                        practice.setup, practice.pause, practice.placed = 0, PRACTICE_PAUSE, nil
+
+                        return false
+                    end
+                    if practice.placed then
+                        assert(vector.magnitude(ball.pos - practice.placed) < 300, 'The ball cannot be moved')
+
+                        practice.placed = nil
+                    end
+                    if practice.setup > 0 then
+                        practice.setup -= 1
+
+                        if practice.setup == 0 then
+                            practice.pause = 60
+                        end
+
+                        return practice.setup > 0
+                    end
+                    if practice.pause > 0 then
+                        practice.pause -= 1
+
+                        return false
+                    end
+
+                    local side = team == 1 and -1 or 1
+                    local forward, up = own.rot.forward, own.rot.up
+                    local ahead, y = forward.y * side, own.pos.y * side
+
+                    -- Only while the car drives toward the goal on the ground.
+                    if not own.isOnGround or own.isJumping or up.z <= 0.98 or ahead <= 0.5 or vector.dot(own.vel, forward) < 300
+                        or y < -4500 or y > 1500 or own.pos.z > 40 or abs(own.pos.x + forward.x / ahead * (GOAL_LINE - y)) > 1500 then
+                        return false
+                    end
+
+                    local pos, vel = own.pos + forward * 250 + up * 150, own.vel + up * 200
+
+                    body.pos, body.vel, body.angVel = pos, vel, vector.zero
+                    ball.pos, ball.vel, ball.angVel = pos, vel, vector.zero
+                    practice.placed, practice.setup = pos, 30
+                    flick.watched, flick.rest = 0, 0
+
+                    return true
                 end
 
                 return Musty
@@ -2735,6 +2824,18 @@ local function startBot(modelText)
                     local last = (tick - 1) % HISTORY + 1
                     local jumpHeld = sentTick[last] == tick - 1 and sentAction[last] and sentAction[last][6] > 0
 
+                    if practice.on and P.freePlay then
+                        local good, straight = pcall(Musty.practice, frame.own, frame.ball, frame.team, sourceWorld.ball.body)
+
+                        if not good then
+                            practice.on, practice.failed = false, true
+
+                            warnOnce(straight)
+                        elseif straight then
+                            sent = {1, 0, 0, 0, 0, 0, 0, 0}
+                        end
+                    end
+
                     sent = Musty.step(tick, frame.own, frame.ball, frame.team, jumpHeld) or sent
 
                     if sent ~= action then
@@ -2827,6 +2928,16 @@ local function startBot(modelText)
                         statusAt = os.clock()
 
                         status('ON - Playing' .. (P.freePlay and ' in free play' or '') .. ' - MUSTY FLICK')
+                    elseif action and (practice.on or practice.failed) then
+                        statusAt = os.clock()
+
+                        if practice.failed then
+                            status('ON - Playing - Musty practice does not work here')
+                        elseif P.freePlay then
+                            status(string.format('ON - Playing in free play - Musty practice - %d of %d hit', practice.hits, practice.jumps))
+                        else
+                            status('ON - Playing - Musty practice needs free play')
+                        end
                     elseif action and os.clock() - statusAt >= 0.25 then
                         statusAt = os.clock()
 
