@@ -55,8 +55,8 @@ In simulated play (RocketSim physics):
 
 | | Musty hits | Result |
 | --- | --- | --- |
-| Free play, 64 minutes | 219 (3.4 a minute), 191 of them with the tail | 679 goals, 822 without the musty |
-| 1v1 against the version without it, 480 minutes | 187 (0.4 a minute), 142 of them with the tail | 467 - 489 goals (no measurable difference) |
+| Free play, 64 minutes | 212 (3.3 a minute), 202 of them with the tail | 708 goals; 822 without the musty in an earlier run |
+| 1v1 against the version without it, 480 minutes | 205 (0.4 a minute), 183 of them with the tail | 549 - 481 goals |
 
 About half of the jumps in free play and a third in matches end in a musty hit. The others are given up in the
 air or miss. The move costs about 0.2 ms per physics tick while it is flown. It also worked in the simulator with
@@ -67,13 +67,12 @@ car bodies.
 
 In normal play the bot mostly shoots before a musty is possible. F4 or the button MUSTY PRACTICE turns on a
 practice mode for free play: whenever the car drives toward the goal, the script puts the ball in front of it, and
-a musty follows. The status line counts, for example `Musty practice - 5 of 7 hit` (hits of all jumps). In
-simulated free play 1251 of 1693 jumps hit the ball in 192 minutes, about 6 a minute, and 570 of those hits were made
-with the tail. In matches it does nothing.
+a musty follows. The status line counts, for example `Musty practice - 5 of 7 hit with the tail` (of all jumps). In
+simulated free play 754 jumps in 64 minutes gave 576 hits, 542 of them with the tail. In matches it does nothing.
 
-The practice mode writes the ball's `pos`, `vel` and `angVel` in the free play world. Whether the game accepts that
-has not been tried in the live game. If it does not, the mode turns itself off and the status line says "Musty
-practice does not work here".
+The practice mode writes the ball's `pos`, `vel` and `angVel` in the free play world. A screen recording from the live
+game (Delta on an iPhone, 24 December 2026) shows that the game accepts it. If it stops doing so, the mode turns itself
+off and the status line says "Musty practice does not work here".
 
 The values for car, ball and arena are at the top of `Musty` in the source. They come from RocketSim and were not
 measured in Turbo Soccer.
@@ -150,7 +149,8 @@ plays back simulated matches and free play sessions. Its input was the same as t
 every tick, at 30 to 240 FPS, for both teams, in 1v1, 2v2, 3v3 and free play. The same was true when the script
 ran as native code.
 
-**None of these tests ran in the live game.** The names of the game's modules and fields were taken over from
+The recording mentioned above shows the bot loading, driving, scoring and flying a musty in free play, before the
+planner preferred tail hits. **Nothing else was observed in the live game, matches included.** The names of the game's modules and fields were taken over from
 the original script and, for free play, from the Nightline source. If an update of the game has changed them, the
 status line shows "Data error" with the reason or "Free play not found", or it stays at "Waiting for match" during
 a match or free play. That the game's physics behaves like RocketSim is an assumption.

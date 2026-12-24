@@ -1270,6 +1270,8 @@ local function startBot()
 
                 -- Tuned in simulated solo play and matches.
                 local MIN_VALUE = 1000
+                -- A musty hits with the tail. A plan that hits with the nose or the roof is worth this much less.
+                local NOT_TAIL = 1000
                 local WATCH_TICKS = 6
                 local REST_TICKS = 60
                 local PRACTICE_PAUSE = 240
@@ -1328,7 +1330,7 @@ local function startBot()
                     local ch, cz, cs, vh, vz, vs, angle, turn = ch, cz, cs, vh, vz, vs, angle, turn
                     local bh, bz, bs, uh, uz, us, spin = bh, bz, bs, uh, uz, us, spin
                     local pushing, pushed = pushing, pushed
-                    local flipped, flipTicks, lastPush, hitAt = false, 0, -9, nil
+                    local flipped, flipTicks, lastPush, hitAt, withTail = false, 0, -9, nil, false
 
                     boostOff = math.min(boostOff, math.max(boostOn, t0) + fuel)
 
@@ -1408,6 +1410,8 @@ local function startBot()
                         lh -= BOX_H
                         lz -= BOX_Z
 
+                        local behind = lh < -HALF_H
+
                         local ph, pz = clamp(lh, -HALF_H, HALF_H), clamp(lz, -HALF_Z, HALF_Z)
                         local eh, ez, es = lh - ph, lz - pz, ls - clamp(ls, -HALF_S, HALF_S)
                         local distance, flat = sqrt(eh * eh + ez * ez + es * es), sqrt(eh * eh + ez * ez)
@@ -1480,7 +1484,7 @@ local function startBot()
                                 end
                             end
                             if closing < 0 and not hitAt and t > flip + 8 and (uh - beforeH) ^ 2 + (uz - beforeZ) ^ 2 > 3600 then
-                                hitAt = t
+                                hitAt, withTail = t, behind
                             end
                         end
 
@@ -1513,7 +1517,7 @@ local function startBot()
                         end
                     end
 
-                    return hitAt and rate(bh, bz, bs, uh, uz, us) or -1000
+                    return hitAt and rate(bh, bz, bs, uh, uz, us) - (withTail and 0 or NOT_TAIL) or -1000
                 end
                 local function between(low, high)
                     seed = seed * 16807 % 2147483647
@@ -1695,10 +1699,13 @@ local function startBot()
                                 return nil
                             end
 
-                            practice.hits += 1
+                            if flick.behind then
+                                practice.hits += 1
+                            end
                         end
                     end
 
+                    flick.behind = (bh - ch) * cos(angle) + (bz - cz) * sin(angle) - BOX_H < -HALF_H
                     flick.ballVel = ball.vel
                     flick.time = t + 1
 
@@ -2987,7 +2994,7 @@ local function startBot()
                         if practice.failed then
                             status('ON - Playing - Musty practice does not work here')
                         elseif P.freePlay then
-                            status(string.format('ON - Playing in free play - Musty practice - %d of %d hit', practice.hits, practice.jumps))
+                            status(string.format('ON - Playing in free play - Musty practice - %d of %d hit with the tail', practice.hits, practice.jumps))
                         else
                             status('ON - Playing - Musty practice needs free play')
                         end
