@@ -56,7 +56,7 @@ In simulated play (RocketSim physics):
 | | Musty hits | Result |
 | --- | --- | --- |
 | Free play, 64 minutes | 212 (3.3 a minute), 202 of them with the tail | 708 goals; 822 without the musty in an earlier run |
-| 1v1 against the version without it, 480 minutes | 205 (0.4 a minute), 183 of them with the tail | 549 - 481 goals |
+| 1v1 against the version without it, 480 minutes | 205 (0.4 a minute), 183 of them with the tail | 452 - 597 goals: the musty costs goals in matches |
 
 About half of the jumps in free play and a third in matches end in a musty hit. The others are given up in the
 air or miss. The move costs about 0.2 ms per physics tick while it is flown. It also worked in the simulator with
@@ -95,8 +95,8 @@ measured in Turbo Soccer.
 
 **Speed**
 
-- The network is stored with 8 bits per weight instead of 32 and in a file of its own. It played 485 - 476 against
-  the exact weights in 480 simulated minutes of 1v1, which is no measurable difference.
+- The network is stored with 8 bits per weight instead of 32 and in a file of its own. The exact weights
+  beat it 1279 - 1003 in 1120 simulated minutes of 1v1, so the smaller file costs some strength.
 - The network skips every multiplication by zero, which is about two thirds of them. The work is spread over
   the frames that are left before the action is due.
 - The original hooked the game again and scanned the whole memory every few seconds while it waited for a match.
