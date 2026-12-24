@@ -1,7 +1,8 @@
 # KiraBot for Turbo Soccer
 
 Neural-network autoplay for the Roblox game Turbo Soccer (place 101880234193261). `KiraBot.lua` is a
-replacement for `KIRABOT_MENU_MODIFIE.lua.txt`: same network, same menu, same global functions.
+replacement for `KIRABOT_MENU_MODIFIE.lua.txt`: same menu, same global functions, and the network of
+`WolvotFree.lua`.
 
 ## Start
 
@@ -9,8 +10,8 @@ replacement for `KIRABOT_MENU_MODIFIE.lua.txt`: same network, same menu, same gl
 loadstring(game:HttpGet("https://raw.githubusercontent.com/allo-wq/Claude/refs/heads/claude/tender-franklin-4wqmlj/kirabot/KiraBot.lua"))()
 ```
 
-The script is 0.12 MB. On the first start it downloads the network, `KiraBot.model` (3.9 MB), and keeps it in the
-executor's workspace folder as `KiraBot-bb8b5bd5.model`. Later starts do not download it again. An executor that
+The script is 0.12 MB. On the first start it downloads the network, `Wolvot.model` (10.8 MB), and keeps it in the
+executor's workspace folder as `Wolvot-59d95a80.model`. Later starts do not download it again. An executor that
 cannot write files downloads it every time. The menu is there before the download and shows its progress. A damaged
 or incomplete file is noticed and downloaded again.
 
@@ -26,6 +27,21 @@ bot is doing. In `Playing - 60 FPS - 2.4 ms per decision - 100% on time` the las
 decisions that were ready on the right tick. If it stays well below 100%, the device is too slow for the
 current graphics settings.
 
+## The network
+
+8 layers of 1024, 7.6 million numbers; Kira's network had 2.7 million. Goals in simulated matches against Kira's
+network, both with the timing of this script:
+
+| Mode | This network - Kira's |
+| --- | --- |
+| 1v1, 128 minutes | 284 - 72 |
+| 2v2, 240 minutes | 199 - 195 |
+| 3v3, 160 minutes | 89 - 126 |
+| Free play, 64 minutes each | 822 and 805 |
+
+It depends on its timing: in 1v1, an action that starts 8 instead of 7 ticks after the look already loses against Kira's.
+`KiraBot.model`, Kira's network, stays here for copies of the script from before the change.
+
 ## Free play
 
 The bot also plays in free play; the status line then shows `Playing in free play`. Free play does not use the
@@ -34,8 +50,8 @@ game's match system. The game steps a physics world of its own on the player's c
 second until the bot goes on in free play.
 
 The network never trained alone, and an empty place for the opponent confuses it. Without an opponent it is
-therefore shown a car that is parked behind it, at the bot's own goal. In simulated solo play that raises it from 1.6 to 13 goals
-a minute (about 190 minutes each).
+therefore shown a car that is parked behind it, at the bot's own goal. In simulated solo play that raised Kira's network
+from 1.6 to 13 goals a minute (about 190 minutes each).
 
 The names of the world's fields come from the source of
 [Nightline Research: Turbo Soccer](https://etherealhub.cc/research/turbo-soccer) by Night Studios
@@ -43,7 +59,7 @@ The names of the world's fields come from the source of
 
 ## Musty flicks
 
-When the ball is close in front of the car and the way to the goal is good, the bot jumps, turns the nose up and
+In free play, when the ball is close in front of the car and the way to the goal is good, the bot jumps, turns the nose up and
 back under boost, and backflips so that the tail whips the ball away. The status line shows `MUSTY FLICK`
 meanwhile. There is no key for it: the bot decides on its own.
 
@@ -51,16 +67,10 @@ The network does not know the move, so it is planned separately. On every tick t
 fly it in a small copy of the physics and flies the best one. If the ball gets out of reach before the backflip,
 the network takes over again.
 
-In simulated play (RocketSim physics):
-
-| | Musty hits | Result |
-| --- | --- | --- |
-| Free play, 64 minutes | 212 (3.3 a minute), 202 of them with the tail | 708 goals; 822 without the musty in an earlier run |
-| 1v1 against the version without it, 480 minutes | 205 (0.4 a minute), 183 of them with the tail | 452 - 597 goals: the musty costs goals in matches |
-
-About half of the jumps in free play and a third in matches end in a musty hit. The others are given up in the
-air or miss. The move costs about 0.2 ms per physics tick while it is flown. It also worked in the simulator with
-gravity 5%, jump 7% and boost 10% weaker or stronger, with half the extra push on the ball, and with three other
+In matches it is switched off, because it costs goals: in 240 simulated minutes of 1v1 the bot with mustys lost
+138 - 437 against the one without. In 64 simulated minutes of free play it made 295 jumps, 51 mustys (all with the
+tail) and 790 goals; without them it scored 822. The move costs about 0.2 ms per physics tick while it is flown. With Kira's
+network it also worked in the simulator with gravity 5%, jump 7% and boost 10% weaker or stronger, with half the extra push on the ball, and with three other
 car bodies.
 
 ### Musty practice
@@ -68,7 +78,7 @@ car bodies.
 In normal play the bot mostly shoots before a musty is possible. F4 or the button MUSTY PRACTICE turns on a
 practice mode for free play: whenever the car drives toward the goal, the script puts the ball in front of it, and
 a musty follows. The status line counts, for example `Musty practice - 5 of 7 hit with the tail` (of all jumps). In
-simulated free play 754 jumps in 64 minutes gave 576 hits, 542 of them with the tail. In matches it does nothing.
+simulated free play 895 jumps in 64 minutes gave 656 hits, 564 of them with the tail. In matches it does nothing.
 
 The practice mode writes the ball's `pos`, `vel` and `angVel` in the free play world. A screen recording from the live
 game (Delta on an iPhone, 24 December 2026) shows that the game accepts it. If it stops doing so, the mode turns itself
@@ -82,7 +92,8 @@ measured in Turbo Soccer.
 **Playing**
 
 - It also plays in free play. The original only knows matches.
-- It does musty flicks.
+- It has another network, see above.
+- It does musty flicks in free play.
 - An action now starts exactly 7 physics ticks after the look it is based on, at any frame rate, as long as the
   device can finish the decision in that time. In the original the delay depended on the speed of the device.
 - At a kickoff the first action starts on the first live tick.
@@ -95,8 +106,8 @@ measured in Turbo Soccer.
 
 **Speed**
 
-- The network is stored with 8 bits per weight instead of 32 and in a file of its own. The exact weights
-  beat it 1279 - 1003 in 1120 simulated minutes of 1v1, so the smaller file costs some strength.
+- The network is stored with 8 bits per weight instead of 32 and in a file of its own. It played 297 - 289 against
+  the exact weights in 320 simulated minutes of 1v1, which is no measurable difference.
 - The network skips every multiplication by zero, which is about two thirds of them. The work is spread over
   the frames that are left before the action is due.
 - The original hooked the game again and scanned the whole memory every few seconds while it waited for a match.
@@ -113,18 +124,15 @@ Both complete scripts in Luau 0.751 on a 2.1 GHz server CPU:
 
 | | Original | This version |
 | --- | --- | --- |
-| Download, first start | 34.7 MB | 4.1 MB |
+| Download, first start | 34.7 MB | 10.9 MB |
 | Download, later starts | 34.7 MB | 0.12 MB |
-| Work while loading after that | 4.0 - 4.3 s | 0.5 - 0.6 s |
-| Longest freeze during that work | 0.31 s | 0.01 s |
-| Memory kept after loading | 48 MB | 15 MB |
-| Work per decision, interpreter | 15 - 18 ms | about 3 ms |
-| Work per decision, native code | 13 - 14 ms | about 1 ms |
+| Memory kept after loading | 48 MB | 47 MB |
+| Work per decision, interpreter | 15 - 18 ms | about 9 ms |
+| Work per decision, native code | 13 - 14 ms | about 2 ms |
 
-Native code needs an executor that supports `--!native`. Without it the script runs in the interpreter.
+Decisions stay on time up to about 40 ms of work at 60 FPS. Native code needs an executor that supports `--!native`. Without it the script runs in the interpreter.
 
-Goals in simulated matches (RocketSim physics, the same network on both sides) of this version against the
-original. Both players are C++ copies. In replays the copies sent the same input as the real scripts on every
+Goals in simulated matches (RocketSim physics) of this version against the original, when both used Kira's network. Both players are C++ copies. In replays the copies sent the same input as the real scripts on every
 tick; for the original that was checked at 60 FPS (8, 12, 20 and 40 ms), 30 FPS (20 ms), 144 and 240 FPS (7 ms).
 The first column is what the original needs per decision on the device. Lines with about 250 goals are accurate
 to 6 percentage points:
@@ -149,8 +157,8 @@ plays back simulated matches and free play sessions. Its input was the same as t
 every tick, at 30 to 240 FPS, for both teams, in 1v1, 2v2, 3v3 and free play. The same was true when the script
 ran as native code.
 
-The recording mentioned above shows the bot loading, driving, scoring and flying a musty in free play, before the
-planner preferred tail hits. **Nothing else was observed in the live game, matches included.** The names of the game's modules and fields were taken over from
+The recording mentioned above shows the bot loading, driving, scoring and flying a musty in free play, with
+Kira's network and before the planner preferred tail hits. **Nothing else was observed in the live game, matches included.** The names of the game's modules and fields were taken over from
 the original script and, for free play, from the Nightline source. If an update of the game has changed them, the
 status line shows "Data error" with the reason or "Free play not found", or it stays at "Waiting for match" during
 a match or free play. That the game's physics behaves like RocketSim is an assumption.
@@ -158,5 +166,5 @@ a match or free play. That the game's physics behaves like RocketSim is an assum
 ## Changing the code
 
 Edit `src/KiraBot.code.lua`, then run `python3 build.py`. It writes `KiraBot.lua` and puts the size, checksum and id
-of `KiraBot.model` into it. `python3 build.py KIRABOT_MENU_MODIFIE.lua.txt` makes `KiraBot.model` again from the
-original file and needs numpy. The address of the model is `MODEL_URL` at the top of the source.
+of `Wolvot.model` into it. `python3 build.py PART1 PART2 PART3 PART4` makes `Wolvot.model` again from the four `.b64`
+files that `WolvotFree.lua` downloads and needs numpy. The address of the model is `MODEL_URL` at the top of the source.

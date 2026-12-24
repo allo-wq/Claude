@@ -1,8 +1,8 @@
-"""Builds KiraBot.lua from src/KiraBot.code.lua and KiraBot.model.
+"""Builds KiraBot.lua from src/KiraBot.code.lua and Wolvot.model.
 
-    python3 build.py                 writes KiraBot.lua for the KiraBot.model that is already here
-    python3 build.py ORIGINAL        first makes KiraBot.model from the original
-                                     KIRABOT_MENU_MODIFIE.lua.txt (needs numpy)
+    python3 build.py                 writes KiraBot.lua for the Wolvot.model that is already here
+    python3 build.py PART...         first makes Wolvot.model from the four .b64 files that
+                                     WolvotFree.lua downloads, in order (needs numpy)
 
 The model holds one byte per weight. Every 32 weights of a column share a scale. Layout per layer, little endian:
 for each input its scales (uint16: 5 bits exponent, 11 bits fraction) and then its weights (int8); after the inputs
@@ -11,26 +11,24 @@ the bias and, except for the last layer, the gain and the shift (float32). Zeros
 import base64
 import hashlib
 import pathlib
-import re
 import struct
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-MODEL = HERE / 'KiraBot.model'
-LAYERS = [(109, 512), (512, 512), (512, 512), (512, 512), (512, 1024), (1024, 512), (512, 512), (512, 512), (512, 512), (512, 90)]
-FLOATS = 2738778
+MODEL = HERE / 'Wolvot.model'
+LAYERS = [(109, 1024)] + [(1024, 1024)] * 7 + [(1024, 90)]
+FLOATS = 7568474
 BLOCK = 32
 LINE = 8192
 
 
-def shrink(path):
+def shrink(paths):
     import numpy as np
 
-    # The original keeps every row of weights as decimal text in a [=[ ]=] block.
-    text = path.read_text(encoding='utf-8')
-    numbers = np.array(' '.join(re.findall(r'\[=\[(.*?)\]=\]', text, re.S)).replace(',', ' ').split(), dtype=np.float32)
-    if len(numbers) != FLOATS:
-        sys.exit(f'{path}: found {len(numbers)} weights, expected {FLOATS}')
+    raw = b''.join(base64.b64decode(path.read_bytes(), validate=True) for path in paths)
+    if len(raw) != FLOATS * 4:
+        sys.exit(f'found {len(raw)} bytes of weights, expected {FLOATS * 4}')
+    numbers = np.frombuffer(raw, dtype='<f4')
     out, at = [], 0
     for index, (inputs, outputs) in enumerate(LAYERS):
         weights = numbers[at:at + inputs * outputs].reshape(outputs, inputs).astype(np.float64)
@@ -70,7 +68,7 @@ def shrink(path):
 
 def main():
     if len(sys.argv) > 1:
-        shrink(pathlib.Path(sys.argv[1]))
+        shrink([pathlib.Path(name) for name in sys.argv[1:]])
     model = base64.b64decode(''.join(MODEL.read_text(encoding='ascii').split()), validate=True)
     values = {
         '@MODEL_BYTES@': str(len(model)),

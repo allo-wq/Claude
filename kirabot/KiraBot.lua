@@ -327,13 +327,13 @@ local TICK_TIME = 1 / 120
 local TICK_SKIP = 8
 local ACTION_DELAY = 7
 -- A decision that is not ready when it is due gets finished on the spot if it needs less than this.
-local RUSH_LIMIT = 0.012
+local RUSH_LIMIT = 0.02
 local HISTORY = 128
 
 -- The network is a file of its own. It is downloaded once and then kept in the executor's workspace folder.
-local MODEL_URL = 'https://raw.githubusercontent.com/allo-wq/Claude/refs/heads/claude/tender-franklin-4wqmlj/kirabot/KiraBot.model'
-local MODEL_FILE = 'KiraBot-bb8b5bd5.model'
-local MODEL_BYTES, MODEL_SUM = 2955528, 1400991393736889
+local MODEL_URL = 'https://raw.githubusercontent.com/allo-wq/Claude/refs/heads/claude/tender-franklin-4wqmlj/kirabot/Wolvot.model'
+local MODEL_FILE = 'Wolvot-59d95a80.model'
+local MODEL_BYTES, MODEL_SUM = 8114352, 3846883293673966
 
 local alive, enabled, ready = true, false, false
 
@@ -601,18 +601,7 @@ local function startBot()
                 Policy.__index = Policy
 
                 local create, zero = vector.create, vector.zero
-                local specs = {
-                    {109, 512},
-                    {512, 512},
-                    {512, 512},
-                    {512, 512},
-                    {512, 1024},
-                    {1024, 512},
-                    {512, 512},
-                    {512, 512},
-                    {512, 512},
-                    {512, 90},
-                }
+                local specs = {{109, 1024}, {1024, 1024}, {1024, 1024}, {1024, 1024}, {1024, 1024}, {1024, 1024}, {1024, 1024}, {1024, 1024}, {1024, 90}}
 
                 Policy.actions = {}
 
@@ -985,7 +974,7 @@ local function startBot()
                 function Controller.budget(workLeft, ticksLeft, dt)
                     local frames = math.max(1, math.ceil(ticksLeft * TICK_TIME / dt))
 
-                    return math.clamp(workLeft * 1.15 / frames, 0.0005, math.max(0.008, dt * 0.35))
+                    return math.clamp(workLeft * 1.15 / frames, 0.0005, math.max(0.008, dt * 0.5))
                 end
 
                 return Controller
@@ -2896,7 +2885,10 @@ local function startBot()
                         end
                     end
 
-                    sent = Musty.step(tick, frame.own, frame.ball, frame.team, jumpHeld) or sent
+                    -- In matches the musty costs goals, so it is for free play only.
+                    if P.freePlay then
+                        sent = Musty.step(tick, frame.own, frame.ball, frame.team, jumpHeld) or sent
+                    end
 
                     if sent ~= action then
                         for i = 1, 8 do
