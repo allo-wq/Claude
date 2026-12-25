@@ -158,7 +158,7 @@ local function showControls(config)
     create('TextLabel', {
         Name = 'MenuFooter', BackgroundTransparency = 1,
         Position = UDim2.fromOffset(190, 239), Size = UDim2.new(1, -215, 0, 18),
-        Text = touch and 'DRAG THE TITLE TO MOVE' or 'F4 MUSTY • F6 START / STOP • F7 UNLOAD • F8 HIDE',
+        Text = touch and 'DRAG THE TITLE TO MOVE' or 'F4 PRACTICE • F6 START / STOP • F7 UNLOAD • F8 HIDE',
         TextXAlignment = Enum.TextXAlignment.Center,
         Font = Enum.Font.GothamMedium, TextSize = 10, TextColor3 = Color3.fromRGB(120, 147, 171), ZIndex = 5,
     }, panel)
@@ -171,13 +171,13 @@ local function showControls(config)
     create('UICorner', { CornerRadius = UDim.new(0, 7) }, unloadButton)
     create('UIStroke', { Color = Color3.fromRGB(62, 126, 190), Thickness = 1.4 }, unloadButton)
 
-    local mustyButton = create('TextButton', {
-        Name = 'MustyPractice', Text = 'MUSTY PRACTICE: OFF', Font = Enum.Font.GothamBold, TextSize = 11,
+    local practiceButton = create('TextButton', {
+        Name = 'Practice', Text = 'PRACTICE: OFF', Font = Enum.Font.GothamBold, TextSize = 11,
         TextColor3 = Color3.fromRGB(239, 211, 157), BackgroundColor3 = Color3.fromRGB(17, 27, 43),
         BorderSizePixel = 0, Position = UDim2.fromOffset(190, 261), Size = UDim2.fromOffset(170, 24), ZIndex = 5,
     }, panel)
-    create('UICorner', { CornerRadius = UDim.new(0, 7) }, mustyButton)
-    create('UIStroke', { Color = Color3.fromRGB(62, 126, 190), Thickness = 1.4 }, mustyButton)
+    create('UICorner', { CornerRadius = UDim.new(0, 7) }, practiceButton)
+    create('UIStroke', { Color = Color3.fromRGB(62, 126, 190), Thickness = 1.4 }, practiceButton)
 
     local openButton = create('TextButton', {
         Name = 'OpenKiraMenu', Text = 'K', Font = Enum.Font.GothamBlack, TextSize = 25,
@@ -212,6 +212,12 @@ local function showControls(config)
         if text:find('^Data error') or text:find('^COMPUTE') then return text, PROBLEM end
         return text, WAITING
     end
+    local function practiceMode()
+        local ok, mode = pcall(function()
+            return env.TikiBotIsMustyPractice() and 'MUSTY' or env.TikiBotIsFlipResetPractice() and 'FLIP RESET'
+        end)
+        return ok and mode or nil
+    end
     local function updateButton()
         if not active then return end
         local running = botIsRunning()
@@ -220,13 +226,16 @@ local function showControls(config)
         startStop.BackgroundColor3 = running and config.StopColor or config.StartColor
         statusLabel.Text = '●  ' .. text
         statusLabel.TextColor3 = color
-        local ok, practising = pcall(env.TikiBotIsMustyPractice)
-        practising = ok and practising
-        mustyButton.Text = practising and 'MUSTY PRACTICE: ON' or 'MUSTY PRACTICE: OFF'
-        mustyButton.BackgroundColor3 = practising and config.StopColor or Color3.fromRGB(17, 27, 43)
+        local practising = practiceMode()
+        practiceButton.Text = 'PRACTICE: ' .. (practising or 'OFF')
+        practiceButton.BackgroundColor3 = practising and config.StopColor or Color3.fromRGB(17, 27, 43)
     end
     local function togglePractice()
-        pcall(function() env.TikiBotSetMustyPractice(not env.TikiBotIsMustyPractice()) end)
+        local mode = practiceMode()
+        pcall(function()
+            env.TikiBotSetFlipResetPractice(mode == 'MUSTY')
+            env.TikiBotSetMustyPractice(mode == nil)
+        end)
         updateButton()
     end
     local function setBotRunning(on)
@@ -282,7 +291,7 @@ local function showControls(config)
     listen(closeButton.Activated, function() show(false) end)
     listen(openButton.Activated, function() if not openWasDragged() then show(true) end end)
     listen(unloadButton.Activated, unloadAll)
-    listen(mustyButton.Activated, togglePractice)
+    listen(practiceButton.Activated, togglePractice)
     listen(UserInputService.InputBegan, function(input, processed)
         if processed or UserInputService:GetFocusedTextBox() then return end
         if input.KeyCode == Enum.KeyCode.F6 then setBotRunning(not botIsRunning())
@@ -327,13 +336,23 @@ local TICK_TIME = 1 / 120
 local TICK_SKIP = 8
 local ACTION_DELAY = 7
 -- A decision that is not ready when it is due gets finished on the spot if it needs less than this.
-local RUSH_LIMIT = 0.02
+local RUSH_LIMIT = 0.03
 local HISTORY = 128
 
--- The network is a file of its own. It is downloaded once and then kept in the executor's workspace folder.
-local MODEL_URL = 'https://raw.githubusercontent.com/allo-wq/Claude/refs/heads/claude/tender-franklin-4wqmlj/kirabot/Wolvot.model'
-local MODEL_FILE = 'Wolvot-@MODEL_ID@.model'
-local MODEL_BYTES, MODEL_SUM = @MODEL_BYTES@, @MODEL_SUM@
+-- The networks are files of their own. They are downloaded once and then kept in the executor's workspace folder.
+local MODEL_URL = 'https://raw.githubusercontent.com/allo-wq/Claude/refs/heads/claude/tender-franklin-4wqmlj/kirabot/'
+local WOLVOT = {
+    url = MODEL_URL .. 'Wolvot.model', file = 'Wolvot-@Wolvot_ID@.model', megabytes = 11,
+    bytes = @Wolvot_BYTES@, sum = @Wolvot_SUM@,
+    sizes = {109, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024, 90},
+}
+local KIRA = {
+    url = MODEL_URL .. 'KiraBot.model', file = 'KiraBot-@KiraBot_ID@.model', megabytes = 4,
+    bytes = @KiraBot_BYTES@, sum = @KiraBot_SUM@,
+    sizes = {109, 512, 512, 512, 512, 1024, 512, 512, 512, 512, 90},
+}
+-- Wolvot's share of a decision in 2v2 and 3v3, Kira's network has the rest. See README.md for the simulated matches.
+local DOUBLES_SHARE, TRIPLES_SHARE = 0.7, 0.3
 
 local alive, enabled, ready = true, false, false
 
@@ -423,6 +442,8 @@ local heldControls
 local flick = {flying = false, watched = 0, rest = 0, tick = -1}
 -- Musty practice: in free play the ball is put in front of the car again and again.
 local practice = {on = false, setup = 0, pause = 0, jumps = 0, hits = 0}
+-- Flip reset practice: the ball is popped up above the car, and Kira's network flies up to it.
+local resets = {on = false, pause = 0, setups = 0, done = 0, air = 0}
 
 local function releaseControls()
     local controls = heldControls
@@ -443,6 +464,7 @@ local function reset()
     newestTick = -1
     flick.flying, flick.watched, flick.rest = false, 0, 0
     practice.setup, practice.pause, practice.placed = 0, 0, nil
+    resets.pause, resets.placed, resets.air = 0, nil, 0
 
     for i = 1, 8 do
         previous[i] = 0
@@ -488,8 +510,28 @@ env.TikiBotSetMustyPractice = function(value)
     practice.on, practice.failed = value == true, nil
     practice.setup, practice.pause, practice.placed = 0, 0, nil
     practice.jumps, practice.hits = 0, 0
+    resets.on = resets.on and not practice.on
 
     return true
+end
+env.TikiBotSetFlipResetPractice = function(value)
+    if not alive then
+        return false
+    end
+
+    resets.on, resets.failed = value == true, nil
+    resets.pause, resets.placed, resets.air = 0, nil, 0
+    resets.setups, resets.done = 0, 0
+
+    if resets.on then
+        practice.on, practice.failed = false, nil
+        flick.flying, flick.watched, flick.rest = false, 0, 0
+    end
+
+    return true
+end
+env.TikiBotIsFlipResetPractice = function()
+    return alive and resets.on
 end
 env.TikiBotIsMustyPractice = function()
     return alive and practice.on
@@ -539,6 +581,8 @@ unload = function()
     env.TikiBotIsManualOverride = nil
     env.TikiBotSetMustyPractice = nil
     env.TikiBotIsMustyPractice = nil
+    env.TikiBotSetFlipResetPractice = nil
+    env.TikiBotIsFlipResetPractice = nil
     env.TikiBotGetWaitState = nil
 
     gui:Destroy()
@@ -587,7 +631,7 @@ env.TikiBotUnload = unload
 connect(gui.Destroying, unload)
 
 local function startBot()
-    local network
+    local wolvot, kira
 
     while alive do
         local connectionStart = #connections
@@ -601,7 +645,6 @@ local function startBot()
                 Policy.__index = Policy
 
                 local create, zero = vector.create, vector.zero
-                local specs = {{109, 1024}, {1024, 1024}, {1024, 1024}, {1024, 1024}, {1024, 1024}, {1024, 1024}, {1024, 1024}, {1024, 1024}, {1024, 90}}
 
                 Policy.actions = {}
 
@@ -671,7 +714,7 @@ local function startBot()
                 assert(#Policy.actions == 90, 'Invalid action table')
 
                 -- The weights come as base64 text of big-endian 32-bit floats.
-                function Policy.decode(text, checkpoint)
+                function Policy.decode(text, model, checkpoint)
                     local alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
                     local first, second, third, fourth = table.create(128, 0), table.create(128, 0), table.create(128, 0), table.create(128, 0)
 
@@ -681,7 +724,7 @@ local function startBot()
                         first[code], second[code], third[code], fourth[code] = value * 262144, value * 4096, value * 64, value
                     end
 
-                    local bytes, offset, sum = buffer.create(MODEL_BYTES), 0, 0
+                    local bytes, offset, sum = buffer.create(model.bytes), 0, 0
                     local byte, write = string.byte, buffer.writeu32
                     local bor, lshift, rshift, swap = bit32.bor, bit32.lshift, bit32.rshift, bit32.byteswap
 
@@ -703,22 +746,23 @@ local function startBot()
                             offset += 12
                         end
 
-                        checkpoint('Unpacking model', offset / MODEL_BYTES)
+                        checkpoint('Unpacking model', offset / model.bytes)
                     end
 
-                    assert(offset == MODEL_BYTES and sum == MODEL_SUM, 'Model data is damaged')
+                    assert(offset == model.bytes and sum == model.sum, 'Model data is damaged')
 
                     return bytes
                 end
                 -- One column of weights per input, three outputs per vector. Most inputs of a
                 -- layer are zero, and a column that belongs to a zero input is never touched.
-                function Policy.load(text, checkpoint)
-                    local bytes = Policy.decode(text, checkpoint)
+                function Policy.load(text, model, checkpoint)
+                    local bytes = Policy.decode(text, model, checkpoint)
+                    local sizes = model.sizes
                     local layers, offset = {}, 0
                     local values = table.create(1024, 0)
 
-                    for index, spec in specs do
-                        local inputs, outputs = spec[1], spec[2]
+                    for index = 1, #sizes - 1 do
+                        local inputs, outputs = sizes[index], sizes[index + 1]
                         local groups, blocks = math.ceil(outputs / 3), math.ceil(outputs / 32)
 
                         local function pack()
@@ -765,12 +809,12 @@ local function startBot()
                             layer.columns[input] = pack()
                             offset += blocks * 2 + outputs
 
-                            checkpoint('Preparing network', (index - 1 + input / inputs) / #specs)
+                            checkpoint('Preparing network', (index - 1 + input / inputs) / (#sizes - 1))
                         end
 
                         layer.bias = packNext()
 
-                        if index < #specs then
+                        if index < #sizes - 1 then
                             layer.gain = packNext()
                             layer.shift = packNext()
                         end
@@ -778,7 +822,7 @@ local function startBot()
                         layers[index] = layer
                     end
 
-                    assert(MODEL_BYTES - offset < 12, 'Model layout mismatch')
+                    assert(model.bytes - offset < 12, 'Model layout mismatch')
 
                     return setmetatable({
                         layers = layers,
@@ -1749,6 +1793,48 @@ local function startBot()
                     return true
                 end
 
+                -- Pops the ball up in front of the car where Kira's network gets flip resets (tried out in simulated
+                -- free play), and counts them: all wheels on the ball, high above the ground and away from the walls.
+                function Musty.resetPractice(own, ball, team, body)
+                    if own.isOnGround then
+                        if resets.air > 24 and own.pos.z > 180 and own.pos.z < 1800 and abs(own.pos.x) < 3850
+                            and abs(own.pos.y) < 4900 and vector.magnitude(own.pos - ball.pos) < 200 then
+                            resets.done += 1
+                        end
+
+                        resets.air = 0
+                    else
+                        resets.air += 1
+                    end
+                    if resets.placed then
+                        assert(vector.magnitude(ball.pos - resets.placed) < 300, 'The ball cannot be moved')
+
+                        resets.placed = nil
+                    end
+                    if resets.pause > 0 then
+                        resets.pause -= 1
+
+                        return
+                    end
+
+                    local side = team == 1 and -1 or 1
+                    local forward = own.rot.forward
+                    local ahead, y = forward.y * side, own.pos.y * side
+
+                    if not own.isOnGround or own.rot.up.z <= 0.98 or ahead <= 0.7 or vector.dot(own.vel, forward) <= 800
+                        or y <= -4600 or y >= -500 or abs(own.pos.x + forward.x / ahead * (GOAL_LINE - y)) >= 2500 then
+                        return
+                    end
+
+                    local pos = vector.create(own.pos.x + forward.x * 200, own.pos.y + forward.y * 200, 200)
+                    local vel = vector.create(own.vel.x, own.vel.y, 600)
+
+                    body.pos, body.vel, body.angVel = pos, vel, vector.zero
+                    ball.pos, ball.vel, ball.angVel = pos, vel, vector.zero
+                    resets.placed, resets.pause = pos, 480
+                    resets.setups += 1
+                end
+
                 return Musty
             end)()
             local loadSlice = os.clock()
@@ -1765,31 +1851,34 @@ local function startBot()
                 end
             end
 
-            if not network then
-                local kept, text = pcall(readfile, MODEL_FILE)
+            local function fetch(model)
+                local kept, text = pcall(readfile, model.file)
 
                 if kept and type(text) == 'string' then
-                    kept, network = pcall(Policy.load, text, loading)
-                    network = kept and network or nil
+                    local good, result = pcall(Policy.load, text, model, loading)
+
+                    if good then
+                        return result
+                    end
                 end
 
-                while alive and not network do
-                    status('Downloading the network (4 MB, only the first time)...')
+                while alive do
+                    status(string.format('Downloading a network (%d MB, only the first time)...', model.megabytes))
 
                     local got, answer = pcall(function()
-                        return game:HttpGet(MODEL_URL)
+                        return game:HttpGet(model.url)
                     end)
 
                     if alive then
                         local good, result = got, answer
 
                         if got then
-                            good, result = pcall(Policy.load, answer, loading)
+                            good, result = pcall(Policy.load, answer, model, loading)
                         end
                         if good then
-                            network = result
+                            pcall(writefile, model.file, answer)
 
-                            pcall(writefile, MODEL_FILE, answer)
+                            return result
                         elseif alive then
                             warn('[TIKI TIKI] ' .. tostring(result))
                             status('Download failed \u{b7} Trying again...')
@@ -1797,6 +1886,13 @@ local function startBot()
                         end
                     end
                 end
+
+                error('Unloaded', 0)
+            end
+
+            if not (wolvot and kira) then
+                wolvot = wolvot or fetch(WOLVOT)
+                kira = kira or fetch(KIRA)
 
                 if not alive then
                     error('Unloaded', 0)
@@ -1808,7 +1904,7 @@ local function startBot()
 
                     local began = os.clock()
 
-                    network:forward(table.create(109, 0.1), function() end)
+                    wolvot:forward(table.create(109, 0.1), function() end)
 
                     workTime = os.clock() - began
                 end
@@ -2721,9 +2817,12 @@ local function startBot()
 
                 local ball = arena.ball:GetState()
                 local opponent, soonest
+                local players = 0
 
                 -- The network has room for one opponent: the one that can reach the ball first.
                 for _, other in arena.cars do
+                    players += 1
+
                     if other ~= car and other.team ~= car.team then
                         local state = other:GetState()
                         local toBall = ball.pos - state.pos
@@ -2755,6 +2854,7 @@ local function startBot()
                     own = st,
                     opponent = opponent or (car.team == 1 and parkedOrange or parkedBlue),
                     team = car.team,
+                    share = players > 4 and TRIPLES_SHARE or players > 2 and DOUBLES_SHARE or 1,
                 }
             end
 
@@ -2786,6 +2886,24 @@ local function startBot()
                     workTime += (work.spent - workTime) * 0.1
                 end
             end
+            -- Wolvot plays alone in 1v1 and free play. With more cars the outputs of both networks are mixed.
+            local function decide(obs, share, resetting)
+                if resetting then
+                    return kira:forward(obs, checkpoint)
+                end
+
+                local logits = wolvot:forward(obs, checkpoint)
+
+                if share < 1 then
+                    local other = kira:forward(obs, checkpoint)
+
+                    for i, value in logits do
+                        logits[i] = value * share + other[i] * (1 - share)
+                    end
+                end
+
+                return logits
+            end
             -- Looks at the game and starts a decision on exactly the tick it is due.
             local function think()
                 local frame, waiting = snapshot()
@@ -2802,6 +2920,7 @@ local function startBot()
                 if not decision and frame.tick >= nextTick then
                     -- Nothing is running yet at a kickoff, so the first action starts at once.
                     local kickoff = centered and nextTick == 0
+                    local resetting = resets.on and P.freePlay
                     local obs = Observation.build(frame.ball, frame.own, frame.opponent, pads, previous, frame.team)
 
                     decision = {
@@ -2809,7 +2928,7 @@ local function startBot()
                         started = os.clock(),
                         spent = 0,
                         thread = coroutine.create(function()
-                            return network:forward(obs, checkpoint)
+                            return decide(obs, frame.share, resetting)
                         end),
                     }
                     nextTick = frame.tick + (kickoff and TICK_SKIP - ACTION_DELAY or TICK_SKIP)
@@ -2885,8 +3004,16 @@ local function startBot()
                         end
                     end
 
+                    if resets.on and P.freePlay then
+                        local good, problem = pcall(Musty.resetPractice, frame.own, frame.ball, frame.team, sourceWorld.ball.body)
+
+                        if not good then
+                            resets.on, resets.failed = false, true
+
+                            warnOnce(problem)
+                        end
                     -- In matches the musty costs goals, so it is for free play only.
-                    if P.freePlay then
+                    elseif P.freePlay then
                         sent = Musty.step(tick, frame.own, frame.ball, frame.team, jumpHeld) or sent
                     end
 
@@ -2989,6 +3116,16 @@ local function startBot()
                             status(string.format('ON - Playing in free play - Musty practice - %d of %d hit with the tail', practice.hits, practice.jumps))
                         else
                             status('ON - Playing - Musty practice needs free play')
+                        end
+                    elseif action and (resets.on or resets.failed) then
+                        statusAt = os.clock()
+
+                        if resets.failed then
+                            status('ON - Playing - Flip reset practice does not work here')
+                        elseif P.freePlay then
+                            status(string.format('ON - Playing in free play - Flip reset practice - %d resets from %d balls', resets.done, resets.setups))
+                        else
+                            status('ON - Playing - Flip reset practice needs free play')
                         end
                     elseif action and os.clock() - statusAt >= 0.25 then
                         statusAt = os.clock()

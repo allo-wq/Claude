@@ -1,6 +1,6 @@
-"""Builds KiraBot.lua from src/KiraBot.code.lua and Wolvot.model.
+"""Builds KiraBot.lua from src/KiraBot.code.lua, Wolvot.model and KiraBot.model.
 
-    python3 build.py                 writes KiraBot.lua for the Wolvot.model that is already here
+    python3 build.py                 writes KiraBot.lua for the two models that are already here
     python3 build.py PART...         first makes Wolvot.model from the four .b64 files that
                                      WolvotFree.lua downloads, in order (needs numpy)
 
@@ -69,12 +69,12 @@ def shrink(paths):
 def main():
     if len(sys.argv) > 1:
         shrink([pathlib.Path(name) for name in sys.argv[1:]])
-    model = base64.b64decode(''.join(MODEL.read_text(encoding='ascii').split()), validate=True)
-    values = {
-        '@MODEL_BYTES@': str(len(model)),
-        '@MODEL_SUM@': str(sum(struct.unpack(f'>{len(model) // 4}I', model))),
-        '@MODEL_ID@': hashlib.sha256(model).hexdigest()[:8],
-    }
+    values = {}
+    for path in (MODEL, HERE / 'KiraBot.model'):
+        model = base64.b64decode(''.join(path.read_text(encoding='ascii').split()), validate=True)
+        values[f'@{path.stem}_BYTES@'] = str(len(model))
+        values[f'@{path.stem}_SUM@'] = str(sum(struct.unpack(f'>{len(model) // 4}I', model)))
+        values[f'@{path.stem}_ID@'] = hashlib.sha256(model).hexdigest()[:8]
     code = (HERE / 'src' / 'KiraBot.code.lua').read_text(encoding='utf-8')
     for name, value in values.items():
         if code.count(name) != 1:
@@ -82,7 +82,7 @@ def main():
         code = code.replace(name, value)
     target = HERE / 'KiraBot.lua'
     target.write_text(code, encoding='utf-8', newline='\n')
-    print(f'{target}: {target.stat().st_size} bytes, {MODEL.name}: {MODEL.stat().st_size} bytes, id {values["@MODEL_ID@"]}')
+    print(f'{target}: {target.stat().st_size} bytes, networks {values["@Wolvot_ID@"]} and {values["@KiraBot_ID@"]}')
 
 
 if __name__ == '__main__':

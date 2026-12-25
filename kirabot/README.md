@@ -1,7 +1,7 @@
 # KiraBot for Turbo Soccer
 
 Neural-network autoplay for the Roblox game Turbo Soccer (place 101880234193261). `KiraBot.lua` is a
-replacement for `KIRABOT_MENU_MODIFIE.lua.txt`: same menu, same global functions, and the network of
+replacement for `KIRABOT_MENU_MODIFIE.lua.txt`: same menu, same global functions, and two networks, Kira's and that of
 `WolvotFree.lua`.
 
 ## Start
@@ -10,14 +10,14 @@ replacement for `KIRABOT_MENU_MODIFIE.lua.txt`: same menu, same global functions
 loadstring(game:HttpGet("https://raw.githubusercontent.com/allo-wq/Claude/refs/heads/claude/tender-franklin-4wqmlj/kirabot/KiraBot.lua"))()
 ```
 
-The script is 0.12 MB. On the first start it downloads the network, `Wolvot.model` (10.8 MB), and keeps it in the
-executor's workspace folder as `Wolvot-59d95a80.model`. Later starts do not download it again. An executor that
-cannot write files downloads it every time. The menu is there before the download and shows its progress. A damaged
-or incomplete file is noticed and downloaded again.
+The script is 0.13 MB. On the first start it downloads the two networks, `Wolvot.model` (10.8 MB) and `KiraBot.model`
+(3.9 MB), and keeps them in the executor's workspace folder as `Wolvot-59d95a80.model` and `KiraBot-bb8b5bd5.model`.
+Later starts do not download them again. An executor that cannot write files downloads them every time. The menu is
+there before the download and shows its progress. A damaged or incomplete file is noticed and downloaded again.
 
 | Key | Action |
 | --- | --- |
-| F4 | musty practice on / off (free play only) |
+| F4 | practice: musty, flip reset, off (free play only) |
 | F6 | start / stop |
 | F7 | unload (removes the hooks and the menu) |
 | F8 | hide / show the menu |
@@ -27,20 +27,30 @@ bot is doing. In `Playing - 60 FPS - 2.4 ms per decision - 100% on time` the las
 decisions that were ready on the right tick. If it stays well below 100%, the device is too slow for the
 current graphics settings.
 
-## The network
+## The two networks
 
-8 layers of 1024, 7.6 million numbers; Kira's network had 2.7 million. Goals in simulated matches against Kira's
-network, both with the timing of this script:
+Wolvot's network has 7.6 million numbers, Kira's 2.7 million. Goals in simulated matches of Wolvot's against Kira's,
+both with the timing of this script:
 
-| Mode | This network - Kira's |
+| Mode | Wolvot - Kira |
 | --- | --- |
 | 1v1, 128 minutes | 284 - 72 |
 | 2v2, 240 minutes | 199 - 195 |
 | 3v3, 160 minutes | 89 - 126 |
 | Free play, 64 minutes each | 822 and 805 |
 
-It depends on its timing: in 1v1, an action that starts 8 instead of 7 ticks after the look already loses against Kira's.
-`KiraBot.model`, Kira's network, stays here for copies of the script from before the change.
+So in 1v1 and free play Wolvot's network plays alone. None of eight tested mixtures beat it in 1v1. With more cars
+the outputs of both networks are added up, with a share of 70% for Wolvot's in 2v2 and 30% in 3v3:
+
+| Mode | The mixture - Wolvot alone | The mixture - Kira alone |
+| --- | --- | --- |
+| 2v2, 176 minutes each | 171 - 109 | 188 - 150 |
+| 3v3, 118 minutes each | 103 - 44 | 93 - 83 (no clear difference) |
+
+These matches were played after the shares had been chosen. The number of cars in the match decides which row applies.
+
+Wolvot's network depends on its timing: in 1v1, an action that starts 8 instead of 7 ticks after the look already
+loses against Kira's.
 
 ## Free play
 
@@ -75,8 +85,8 @@ car bodies.
 
 ### Musty practice
 
-In normal play the bot mostly shoots before a musty is possible. F4 or the button MUSTY PRACTICE turns on a
-practice mode for free play: whenever the car drives toward the goal, the script puts the ball in front of it, and
+In normal play the bot mostly shoots before a musty is possible. F4 or the button PRACTICE turns on a
+practice mode for free play (the first setting): whenever the car drives toward the goal, the script puts the ball in front of it, and
 a musty follows. The status line counts, for example `Musty practice - 5 of 7 hit with the tail` (of all jumps). In
 simulated free play 895 jumps in 64 minutes gave 656 hits, 564 of them with the tail. In matches it does nothing.
 
@@ -87,13 +97,33 @@ off and the status line says "Musty practice does not work here".
 The values for car, ball and arena are at the top of `Musty` in the source. They come from RocketSim and were not
 measured in Turbo Soccer.
 
+## Flip resets, dashes and air dribbles
+
+The networks do these moves on their own. In 64 simulated minutes of 1v1 against each other:
+
+| | Wolvot | Kira |
+| --- | --- | --- |
+| Flip resets (all wheels on the ball in the air) | 30 | 66 |
+| ... with the flip used afterwards | 19 | 60 |
+| Dashes (a flip at most 0.2 s before landing) | 152 | 69 |
+| Air dribbles (3 touches above 400 units) | 22 | 22 |
+
+"Dashes" covers wavedashes and zap dashes; they were not told apart. In free play both networks did no flip reset in 32
+minutes, because they shoot from the ground.
+
+The second setting of F4 or the button PRACTICE is flip reset practice, for free play only: when the car drives
+toward the goal, the script pops the ball up in front of it, and Kira's network flies up to it. In 160 simulated
+minutes 904 balls gave 580 flip resets. In 530 of them the bot used the flip, and in 327 it then hit the ball with
+it. The status line counts, for example `Flip reset practice - 6 resets from 7 balls`. It moves the ball the same
+way as musty practice does, but it has not been seen in the live game.
+
 ## What is different from the original
 
 **Playing**
 
 - It also plays in free play. The original only knows matches.
-- It has another network, see above.
-- It does musty flicks in free play.
+- It has a second network, see above.
+- It does musty flicks in free play and has two practice modes.
 - An action now starts exactly 7 physics ticks after the look it is based on, at any frame rate, as long as the
   device can finish the decision in that time. In the original the delay depended on the speed of the device.
 - At a kickoff the first action starts on the first live tick.
@@ -106,9 +136,9 @@ measured in Turbo Soccer.
 
 **Speed**
 
-- The network is stored with 8 bits per weight instead of 32 and in a file of its own. It played 297 - 289 against
+- The networks are stored with 8 bits per weight instead of 32 and in files of their own. Wolvot's played 297 - 289 against
   the exact weights in 320 simulated minutes of 1v1, which is no measurable difference.
-- The network skips every multiplication by zero, which is about two thirds of them. The work is spread over
+- The script skips every multiplication by zero, which is about two thirds of them. The work is spread over
   the frames that are left before the action is due.
 - The original hooked the game again and scanned the whole memory every few seconds while it waited for a match.
   This version hooks again only when the game has replaced its modules.
@@ -124,11 +154,11 @@ Both complete scripts in Luau 0.751 on a 2.1 GHz server CPU:
 
 | | Original | This version |
 | --- | --- | --- |
-| Download, first start | 34.7 MB | 10.9 MB |
-| Download, later starts | 34.7 MB | 0.12 MB |
-| Memory kept after loading | 48 MB | 47 MB |
-| Work per decision, interpreter | 15 - 18 ms | about 9 ms |
-| Work per decision, native code | 13 - 14 ms | about 2 ms |
+| Download, first start | 34.7 MB | 14.9 MB |
+| Download, later starts | 34.7 MB | 0.13 MB |
+| Memory kept after loading | 48 MB | about 65 MB |
+| Work per decision, interpreter | 15 - 18 ms | about 9 ms, 12 ms in 2v2 and 3v3 |
+| Work per decision, native code | 13 - 14 ms | about 2 ms, 3 ms in 2v2 and 3v3 |
 
 Decisions stay on time up to about 40 ms of work at 60 FPS. Native code needs an executor that supports `--!native`. Without it the script runs in the interpreter.
 
@@ -166,5 +196,5 @@ a match or free play. That the game's physics behaves like RocketSim is an assum
 ## Changing the code
 
 Edit `src/KiraBot.code.lua`, then run `python3 build.py`. It writes `KiraBot.lua` and puts the size, checksum and id
-of `Wolvot.model` into it. `python3 build.py PART1 PART2 PART3 PART4` makes `Wolvot.model` again from the four `.b64`
-files that `WolvotFree.lua` downloads and needs numpy. The address of the model is `MODEL_URL` at the top of the source.
+of both models into it. `python3 build.py PART1 PART2 PART3 PART4` makes `Wolvot.model` again from the four `.b64`
+files that `WolvotFree.lua` downloads and needs numpy. The address of the models is `MODEL_URL` at the top of the source.
