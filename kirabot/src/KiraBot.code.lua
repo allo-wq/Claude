@@ -353,6 +353,8 @@ local KIRA = {
 }
 -- Wolvot's share of a decision in 2v2 and 3v3, Kira's network has the rest. See README.md for the simulated matches.
 local DOUBLES_SHARE, TRIPLES_SHARE = 0.7, 0.3
+-- Its share in matches until somebody touches the ball at a kickoff. Alone it waits and lets the opponent go first.
+local KICKOFF_SHARE = 0.3
 
 local alive, enabled, ready = true, false, false
 
@@ -2845,6 +2847,8 @@ local function startBot()
                     reset()
                 end
 
+                local untouched = players > 1 and math.abs(ball.pos.x) < 20 and math.abs(ball.pos.y) < 20 and vector.magnitude(ball.vel) < 20
+
                 identity, arenaIdentity, carIdentity = P, arena, car
                 centered = isCenter
 
@@ -2854,7 +2858,7 @@ local function startBot()
                     own = st,
                     opponent = opponent or (car.team == 1 and parkedOrange or parkedBlue),
                     team = car.team,
-                    share = players > 4 and TRIPLES_SHARE or players > 2 and DOUBLES_SHARE or 1,
+                    share = untouched and KICKOFF_SHARE or players > 4 and TRIPLES_SHARE or players > 2 and DOUBLES_SHARE or 1,
                 }
             end
 

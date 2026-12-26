@@ -39,7 +39,7 @@ both with the timing of this script:
 | 3v3, 160 minutes | 89 - 126 |
 | Free play, 64 minutes each | 822 and 805 |
 
-So in 1v1 and free play Wolvot's network plays alone. None of eight tested mixtures beat it in 1v1. With more cars
+So in 1v1 (after the kickoff, see below) and free play Wolvot's network plays alone. None of eight tested mixtures beat it in 1v1. With more cars
 the outputs of both networks are added up, with a share of 70% for Wolvot's in 2v2 and 30% in 3v3:
 
 | Mode | The mixture - Wolvot alone | The mixture - Kira alone |
@@ -48,6 +48,23 @@ the outputs of both networks are added up, with a share of 70% for Wolvot's in 2
 | 3v3, 118 minutes each | 103 - 44 | 93 - 83 (no clear difference) |
 
 These matches were played after the shares had been chosen. The number of cars in the match decides which row applies.
+
+### Kickoffs
+
+At a kickoff Wolvot's network holds back and lets the opponent touch the ball first. In matches the script therefore mixes
+30% Wolvot with 70% Kira until somebody has touched the ball. In simulated 1v1 kickoffs:
+
+| Opponent | | Wolvot alone | With the kickoff mixture |
+| --- | --- | --- | --- |
+| Wolvot | first touch | 51%, after 3.1 s | 100%, after 2.4 s |
+| | goals within 8 s, 432 kickoffs each | 3 - 2 | 14 - 24 |
+| Kira | first touch | 0% | 33% |
+| | goals within 8 s, 434 kickoffs each | 32 - 17 | 48 - 3 |
+| A simple script that drives straight at the ball and flips | first touch | 0% | 56% |
+| | goals within 8 s, about 150 kickoffs each | 97 - 1 | 65 - 0 |
+
+Over whole matches it makes no measurable difference: 237 - 227 in 1v1 and 218 - 211 in 2v2 against the version without it
+(234 minutes each).
 
 Wolvot's network depends on its timing: in 1v1, an action that starts 8 instead of 7 ticks after the look already
 loses against Kira's.
