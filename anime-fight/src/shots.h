@@ -20,7 +20,7 @@ static void chunks(Scene&S,V p,float age,int n,int sd,float sp,float sz,V dir=V(
 static void litter(Scene&S,int sd,int n,float x0,float x1,float z0,float z1,float s){for(int i=0;i<n;i++){float z=mixf(z0,z1,h2(sd,i+7));if(fabsf(z)<.9f)continue;float q=s*(.3f+powf(h2(sd,i+3),3));S.rocks.push_back({V(mixf(x0,x1,h2(sd,i)),q*.35f,z),Ry(i*1.3f)*Rx(i*.7f),q,i,0});}}
 static void drift(Scene&S,float t,float x0,float x1,float dens,float sp,int pal=0){for(int i=0;i<(int)dens;i++){float w=x1-x0;float x=x0+w*fr(h1(i*5+3)+t*sp*(.6f+.6f*h1(i*3))/w);float z=-14+15.5f*h1(i*7+1);float e=fr(h1(i*5+3)+t*sp*(.6f+.6f*h1(i*3))/w);float s=.35f+.6f*h1(i*11);S.puffs.push_back({V(x,.1f,z),s,h1(i)*9,.62f+.36f*fabsf(2*e-1),pal,.55f});}}
 static void shake(Cam&c,float a,int n){c.sx+=(h2(n,1)-.5f)*a;c.sy+=(h2(n,2)-.5f)*a;c.roll+=(h2(n,3)-.5f)*a*.6f;}
-static Cam camL(V p0,V p1,V t0,V t1,float f0,float f1,float k,float r=0){Cam c;c.p=mix(p0,p1,k);c.t=mix(t0,t1,k);c.fov=mixf(f0,f1,k);c.roll=r;return c;}
+static Cam camL(V p0,V p1,V t0,V t1,float f0,float f1,float k,float r=0){Cam c;V p=mix(p0,p1,k);c.p=mix(p0,p1,.5f);c.t=mix(t0,t1,k);float a=tanf(mixf(f0,f1,k)*.0087266f)*len(p-c.t)/len(c.p-c.t);c.fov=2*atanf(a)*57.29578f;c.roll=r;return c;}
 static void hand(Scene&S,int n){float t=n/24.f;S.c.sx+=(n1(t*1.1f)-.5f)*.012f;S.c.sy+=(n1(t*1.3f+50)-.5f)*.010f;}
 // ---- moods
 static void dusk(Scene&S){S.m=Mood();S.m.sky=0;S.m.fog=hex(0xf0a585);}
@@ -33,7 +33,7 @@ static const float OX=.45f; // Otto's spot, he never leaves it until the flick
 static void scars(Scene&S,float k){if(k<=0)return;S.cr.push_back({V(OX+2.1f,0,0),1.35f*k,.40f*k,0,1});S.cr.push_back({V(OX+4.4f,0,-.2f),1.95f*k,.62f*k,0,2});S.cr.push_back({V(OX+7.6f,0,.1f),2.7f*k,.9f*k,0,3});}
 static const float CUT[]={0,3.8f,6.3f,9.0f,14.2f,15.4f,17.4f,19.2f,22.2f,24.3f,25.6f,26.5f,29.6f,32.8f,35.4f,36.6f,38.4f,41.8f,46.6f};
 static const int NSH=18;
-static Scene scene(int n){Scene S;float T=n/24.f+1e-4f;S.t=T;int s=0;while(s<NSH-1&&T>=CUT[s+1])s++;float t=T-CUT[s],d=CUT[s+1]-CUT[s],k=t/d;int f=(int)(t*24+.01f);float tq=(f/2*2)/24.f,Tq=(n/2*2)/24.f;int tw=n/2;dusk(S);
+static Scene shot(int n){Scene S;float T=n/24.f+1e-4f;S.t=T;int s=0;while(s<NSH-1&&T>=CUT[s+1])s++;float t=T-CUT[s],d=CUT[s+1]-CUT[s],k=t/d;int f=(int)(t*24+.01f);float tq=(f/3*3)/24.f,Tq=(n/3*3)/24.f;int tw=n/3;dusk(S);
   switch(s){
   case 0:{ // two figures, one road
     S.c=camL(V(-1.8f,.42f,9.5f),V(-.6f,.62f,7.2f),V(-.8f,1.75f,0),V(-.3f,1.55f,0),46,42,es(k));hand(S,n);Pose a=vIdle();a.pos=V(-2.6f,0,0);a.wind=V(-1.0f,.25f,.2f);a.hy=.18f;addF(S,0,a,Tq);Pose b=oIdle();b.pos=V(1.9f,0,0);b.hy=-.12f;b.wind=V(-.7f,0,.2f);addF(S,1,b,Tq);drift(S,T,-14,14,26,2.6f);litter(S,5,30,-9,9,-9,5.8f,.16f);
@@ -120,3 +120,6 @@ static Scene scene(int n){Scene S;float T=n/24.f+1e-4f;S.t=T;int s=0;while(s<NSH
     if(ch){V mth=S.f[0]->s.head+S.f[0]->s.H.w(V(.02f,-.09f,.13f));for(int i=0;i<16;i++){float u=t-1.35f-h1(i*3+1)*1.4f;if(u<0||u>.5f)continue;S.rocks.push_back({mth+V((h1(i*7)-.5f)*.5f*u,.4f*u-2.6f*u*u,.25f*u),Rx(u*9+i),.006f+.006f*h1(i),i,0});}}
     drift(S,T,-16,4,8,1.2f);float q=t>2.2f?1:0;if(q){S.titles.push_back({5,.5f,.86f,.115f*mixf(1.5f,1,eo(seg(t,2.2f,2.4f))),es(seg(t,2.2f,2.35f)),.18f,hex(0xffb03d),hex(0x7a2f22)});}S.fade=es(seg(t,4.2f,4.75f));S.flash=.0f;break;}
   }return S;}
+
+// Long lens: step back and zoom in so perspective flattens to a drawing.
+static Scene scene(int n){Scene S=shot(n);Cam&c=S.c;float T=n/24.f+1e-4f;int s=0;while(s<NSH-1&&T>=CUT[s+1])s++;if(s==6||s==16)return S;float F=2.f;V d=c.p-c.t;if(d.y<0)F=min(F,max(1.f,(c.t.y-.22f)/-d.y));c.p=c.t+d*F;c.fov=2*atanf(tanf(c.fov*.0087266f)/F)*57.29578f;return S;}

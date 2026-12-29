@@ -48,10 +48,10 @@ static void buildVesk(Fighter&f){Skel&s=f.s=skel(f.p,DV);Body&b=f.b;b=Body();b.i
   b.gk[1]=.02f;for(int i=0;i<2;i++){float g=i?-1:1;V q[4]={{g*.02f,.475f,-.088f},{g*.078f,.485f,-.05f},{g*.095f,.47f,.015f},{g*.06f,.42f,.085f}};for(int k=0;k<3;k++){V m=(q[k]+q[k+1])*.5f;b.rc(1,GOLD,T(q[k]),T(q[k+1]),.036f,.036f-.006f*k,C,B,C.w(norm(V(m.x,.0f,m.z))),.32f,1);}}
   // neck+head (2)
   b.gk[2]=.035f;b.rc(2,SKIN,s.neck-s.H.y*.05f,s.head+s.H.w({0,-.06f,-.02f}),.058f,.052f,s.H,s.head);
-  b.el(2,FACE,H({0,.035f,-.012f}),V(.107f,.118f,.123f),s.H,s.head);b.rc(2,FACE,H({0,-.02f,.018f}),H({0,-.112f,.066f}),.088f,.026f,s.H,s.head);
-  b.rc(2,FACE,H({.05f,-.055f,.02f}),H({.018f,-.112f,.062f}),.040f,.022f,s.H,s.head);b.rc(2,FACE,H({-.05f,-.055f,.02f}),H({-.018f,-.112f,.062f}),.040f,.022f,s.H,s.head);
+  b.el(2,FACE,H({0,.035f,-.012f}),V(.107f,.118f,.123f),s.H,s.head);b.rc(2,FACE,H({0,-.02f,.018f}),H({0,-.118f,.068f}),.086f,.016f,s.H,s.head);
+  b.rc(2,FACE,H({.05f,-.055f,.02f}),H({.010f,-.114f,.064f}),.038f,.016f,s.H,s.head);b.rc(2,FACE,H({-.05f,-.055f,.02f}),H({-.010f,-.114f,.064f}),.038f,.016f,s.H,s.head);
   // nose + ears (own groups so they keep their shape)
-  b.gk[3]=.012f;b.rc(3,FACE,H({0,.002f,.104f}),H({0,-.036f,.124f}),.007f,.0095f,s.H,s.head);
+  b.gk[3]=.012f;b.rc(3,FACE,H({0,-.012f,.100f}),H({0,-.038f,.1165f}),.005f,.0055f,s.H,s.head);
   for(int i=0;i<2;i++){float g=i?-1:1;b.el(4+i,FACE,H({g*.107f,-.012f,-.012f}),V(.014f,.036f,.022f),s.H*Ry(g*.35f),s.head,9);b.el(4+i,GOLD,H({g*.114f,-.055f,-.006f}),V(.008f,.015f,.008f),s.H,s.head);}
   // hair (8 cap, 9.. locks)
   b.gk[8]=.012f;b.el(8,HAIR,H({0,.056f,-.030f}),V(.116f,.112f,.122f),s.H,s.head);
@@ -60,8 +60,8 @@ static void buildVesk(Fighter&f){Skel&s=f.s=skel(f.p,DV);Body&b=f.b;b=Body();b.i
   b.rc(8,HAIR,H({.095f,.0f,-.045f}),H({.05f,-.055f,-.095f}),.03f,.022f,s.H,s.head,V(0),1,4);b.rc(8,HAIR,H({-.095f,.0f,-.045f}),H({-.05f,-.055f,-.095f}),.03f,.022f,s.H,s.head,V(0),1,7);
   b.gk[9]=0;{M K=frameY(s.H.w(norm(V(0,.55f,-1))),s.H.x);b.cy(9,GOLD,tie+K.y*.012f,.030f,.034f,.016f,.006f,K,tie);}
   // ponytail
-  b.gk[10]=.03f;for(int k=0;k<5;k++){float a=k*1.2566f;V off=s.H.w(V(cosf(a)*.028f,sinf(a)*.018f,0));if(k==4)off=V(0);float L=k==4?.98f:.66f+.09f*k;auto c=chain(tie+off*.4f,s.H.w(V(cosf(a)*.16f,.62f,-1)),L,7,wd,t,k*.55f,wv);
-    static const float rr[8]={.024f,.044f,.052f,.050f,.043f,.032f,.018f,.002f};for(int i=0;i<7;i++)b.rc(10,HAIR,c[i]+off*(.9f*(1-i/7.f)),c[i+1]+off*(.9f*(1-(i+1)/7.f)),rr[i],rr[i+1],s.H,s.head,V(0),1,k+20);if(k==4)f.tail=c;}
+  b.gk[10]=.014f;for(int k=0;k<5;k++){float a=k*1.2566f;V off=s.H.w(V(cosf(a)*.028f,sinf(a)*.018f,0));if(k==4)off=V(0);float L=k==4?.98f:.66f+.09f*k;auto c=chain(tie+off*.4f,s.H.w(V(cosf(a)*.16f,.62f,-1)),L,7,wd,t,k*.55f,wv);
+    static const float rr[8]={.026f,.042f,.052f,.053f,.046f,.034f,.018f,.001f};for(int i=0;i<7;i++)b.rc(10,HAIR,c[i]+off*(.9f*(1-i/7.f)),c[i+1]+off*(.9f*(1-(i+1)/7.f)),rr[i],rr[i+1],s.H,s.head,V(0),1,k+20);if(k==4)f.tail=c;}
   // front strands
   struct L{V a,m,e;float r;};L ls[]={{{.052f,.118f,.082f},{.110f,.062f,.112f},{.114f,-.085f,.080f},.0165f},{{-.052f,.118f,.082f},{-.112f,.055f,.110f},{-.116f,-.105f,.074f},.0175f},{{.022f,.128f,.086f},{.052f,.098f,.136f},{.046f,.028f,.134f},.0125f},{{-.004f,.130f,.086f},{-.036f,.105f,.140f},{-.054f,.040f,.134f},.0135f}};
   int gi=11;V lw=s.H.l(wd)*.05f;for(auto&q:ls){b.gk[gi]=.008f;V e=q.e+lw+V(0,0,1)*(.007f*sinf(t*6+gi));V pr=q.a;for(int i=1;i<=9;i++){float u=i/9.f;V c=q.a*((1-u)*(1-u))+q.m*(2*u*(1-u))+e*(u*u);auto pf=[&](float v){return q.r*1.15f*(v<.3f?mixf(.7f,1.f,v/.3f):powf((1-v)/.7f,.8f))+.0008f;};float r0=pf(u-1/9.f),r1=pf(u);b.rc(gi,HAIR,H(pr),H(c),r0,r1,s.H,s.head,s.H.z,.45f,gi);pr=c;}gi++;}
@@ -119,11 +119,11 @@ static inline float segd(float x,float y,float ax,float ay,float bx,float by,flo
 static inline void lay(V&c,V k,float a){c=mix(c,k,clampf(a));}
 static void face(const Fighter&f,V q,float px,Surf&o){ if(q.z<.02f)return;const Pose&p=f.p;bool O=f.who==1;float u=q.x,v=q.y;float au=fabsf(u),g=sgn(u);V ink=hex(O?0x3a1a12:0x1c0d16);
   px=max(px,.0004f);float blk=0;
-  float cx=O?.043f:.044f,cy=O?.008f:.002f,w=O?.0215f:.0300f,hh=O?.0165f:.0250f,sl=O?-.06f:.20f;
+  float cx=O?.043f:.0455f,cy=O?.008f:-.004f,w=O?.0235f:.0335f,hh=O?.0185f:.0335f,sl=O?-.06f:.17f;
   float x=(au-cx),y=v-cy; float op=p.eye*(1-(g>0?p.twitch*.35f:0));float k=max(0.f,1-(x/w)*(x/w));float yu=hh*.95f*op*sqrtf(k)*(1-.22f*x/w)+sl*x,yl=-hh*.62f*min(1.f,op*1.1f)*powf(k,.7f)+sl*x*.6f;
   if(O){yu=min(yu,hh*(.42f+.6f*max(0.f,p.eye-.75f)*2)+sl*x);} // heavy lids
   float in=sst(-px,px,min(yu-y,y-yl))*(fabsf(x)<w);
-  if(in>0&&op>.08f){V wh=mix(hex(0xf6f3ee),hex(0xb7b3cc),sst(yu-.010f,yu-.002f,y));float ix=x*g-p.lx*.011f+(O?0:-g*.002f),iy=y-p.ly*.008f-.0015f;float ir=O?.0062f:.0128f;float rx=ix/ir,ry=iy/(ir*(O?1:1.30f));float r=sqrtf(rx*rx+ry*ry);
+  if(in>0&&op>.08f){V wh=mix(hex(0xf6f3ee),hex(0xb7b3cc),sst(yu-.010f,yu-.002f,y));float ix=x*g-p.lx*.011f+(O?0:-g*.002f),iy=y-p.ly*.008f-.0015f;float ir=O?.0066f:.0158f;float rx=ix/ir,ry=iy/(ir*(O?1:1.30f));float r=sqrtf(rx*rx+ry*ry);
     V ic=O?hex(0x3a2a22):mix(hex(0xffb13a),hex(0x8a2f12),sst(-.7f,.8f,ry));if(!O){ic=mix(ic,hex(0xffe08a),sst(.2f,.0f,fabsf(r-.72f))*.6f*(ry<0));if(p.glow>0)ic=mix(ic,V(.55f,2.2f,2.6f),p.glow);}
     lay(wh,ic,1-sst(1-px/ir,1+px/ir,r));if(!O){lay(wh,ink,(1-sst(.42f-px/ir,.42f+px/ir,r))*(1-p.glow*.7f));lay(wh,ink,stroke(r-1,.09f,px/ir));}
     float hx=ix+.0045f,hy=iy-.0058f;if(!O)lay(wh,V(1.3f),1-sst(.0031f-px,.0031f+px,sqrtf(hx*hx+hy*hy)));float jx=ix-.0045f,jy=iy+.0065f;if(!O)lay(wh,V(1.0f),1-sst(.0015f-px,.0015f+px,sqrtf(jx*jx+jy*jy)));
@@ -134,7 +134,7 @@ static void face(const Fighter&f,V q,float px,Surf&o){ if(q.z<.02f)return;const 
   if(O){ // bags under the eyes, crow's feet
     if(fabsf(x)<w*.8f)blk=max(blk,stroke(y-(yl-.0065f+.10f*x*x/w),.0007f,px)*.55f);}
   else{ // brows
-    float bx=x+.004f,by=.0315f+p.browY*.008f+bx*(.12f+p.brow*.50f)-bx*bx*4.0f;float bt=.0056f*sst(.047f,.012f,bx)*(1-.25f*sst(-.02f,-.035f,bx));if(bx>-.033f&&bx<.043f){float a=stroke(y-by,bt,px);lay(o.col,hex(0x0f4a50),a);lay(o.sh,hex(0x0a2c3a),a);}
+    float bx=x+.004f,by=.0400f+p.browY*.008f+bx*(.12f+p.brow*.50f)-bx*bx*4.0f;float bt=.0046f*sst(.047f,.012f,bx)*(1-.25f*sst(-.02f,-.035f,bx));if(bx>-.033f&&bx<.043f){float a=stroke(y-by,bt,px);lay(o.col,hex(0x0f4a50),a);lay(o.sh,hex(0x0a2c3a),a);}
     if(p.brow>.6f)blk=max(blk,stroke(au-.0075f+.15f*(v-.03f),.0008f,px)*(v>.022f&&v<.045f)*.7f);
     // storm marks: two slashes on the left cheek
     float h;for(int i=0;i<2;i++){float d=segd(u,v,.040f+i*.017f,-.030f-i*.002f,.052f+i*.016f,-.060f+i*.006f,h);float a=1-sst(.0032f*(1-h)+.0004f-px,.0032f*(1-h)+.0004f+px,d);lay(o.col,hex(0x3fd6d0),a);lay(o.sh,hex(0x1f7f95),a);o.em+=V(.1f,1.3f,1.5f)*(a*f.power);}
@@ -161,11 +161,11 @@ static Surf shadeMat(const Fighter&f,const Prim&q,V p,V n,float px){Surf o;V l=q
     if(q.mat==FACE){if(q.tag==9){float d=len(V(l.y+.012f,l.z+.012f,0));line(stroke(d-.018f,.0014f,px)*.7f);}else face(f,l,px,o);}
     if(q.tag==30){ // storm tattoo bands on the upper arm
       float a=atan2f(l.x,l.z);float zz=fabsf(fr(a*1.5915f)-.5f)*.045f;float y=l.y-.135f-zz;float k=max(stroke(y,.0085f,px),stroke(y-.028f,.0038f,px));lay(o.col,hex(0x2bb7bd),k);lay(o.sh,hex(0x17657f),k);o.em+=V(.1f,1.4f,1.7f)*(k*f.power);
-      o.off+=.10f*sinf(l.y*38);}
-    if(q.tag==31)o.off+=.12f*sinf(atan2f(l.x,l.z)*2+l.y*20);
+      }
+    
     break;
-  case HAIR:{set(0x2fc4bd,0x146a86);float a=q.tag>=20?q.tag*1.7f:q.tag*2.1f;float s;if(q.tag>=20){V d=p-q.a;V tn=norm(q.ba);V sd=norm(cross(tn,V(.2f,.3f,1)));float an=atan2f(dot(n,sd),dot(n,cross(tn,sd)));s=n2(an*3.2f+a,dot(d,tn)*4+a);float s2=n2(an*8+a,dot(d,tn)*3);o.off+=(s-.5f)*.9f+(s2-.5f)*.35f;line(sst(.80f,.86f,s2)*.55f);}
-    else{s=n2(l.x*95+a,l.z*14);o.off+=(s-.5f)*.7f;float y=l.y-.112f+.012f*fabsf(sinf(l.x*130));if(q.tag&&q.tag<11)lay(o.col,hex(0xc8fff0),stroke(y,.0085f,px*2)*(l.z>-.05f)*.9f);line(sst(.80f,.88f,n2(l.x*170+3,l.z*9))*.4f);}
+  case HAIR:{set(0x2fc4bd,0x146a86);float a=q.tag>=20?q.tag*1.7f:q.tag*2.1f;float s;if(q.tag>=20){V d=p-q.a;V tn=norm(q.ba);V sd=norm(cross(tn,V(.2f,.3f,1)));float an=atan2f(dot(n,sd),dot(n,cross(tn,sd)));s=n2(an*3.2f+a,dot(d,tn)*4+a);float s2=n2(an*8+a,dot(d,tn)*3);o.off+=(s-.5f)*2.4f;line(sst(.86f,.88f,s2)*.7f);}
+    else{s=n2(l.x*95+a,l.z*14);o.off+=(s-.5f)*1.5f;float y=l.y-.112f+.012f*fabsf(sinf(l.x*130));if(q.tag&&q.tag<11)lay(o.col,hex(0xc8fff0),stroke(y,.0085f,px*2)*(l.z>-.05f)*.9f);}
     o.em+=V(.01f,.12f,.16f)*f.power;break;}
   case VEST:{set(0x3a3a7e,0x1f1c50);o.off+=folds(l,13,1)*.55f;
     float ed=.018f+.42f*max(0.f,l.y-.13f);float e=fabsf(l.x)-ed;if(l.z>0&&l.y>.10f){float in=1-sst(-px,px,e);ov(0xc98254,0x82432f,in);if(in>.5f){float r=0;r=max(r,stroke(l.x,.0013f,px)*(l.y<.36f));float py=l.y-.275f+.9f*l.x*l.x*8;r=max(r,stroke(py,.0013f,px)*(fabsf(l.x)>.012f));line(r*.75f);}ov(0xe0954a,0x9a4f34,stroke(e-.007f,.0075f,px));line(stroke(e+.0005f,.0012f,px)*.9f);line(stroke(e-.0145f,.0010f,px)*.8f);}
