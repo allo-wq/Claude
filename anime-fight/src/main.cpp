@@ -1,0 +1,12 @@
+#include "fx.h"
+Tex TF,TB;Pano PN[3];vector<Img>TI;
+#include "shots.h"
+static void initTex(){int n=1024;TF.n=TB.n=n;TF.d.resize(n*n);TB.d.resize(n*n);auto ph=[](int i,int j,int p,int s){return h3((i%p+p)%p,(j%p+p)%p,s);};
+  #pragma omp parallel for
+  for(int j=0;j<n;j++)for(int i=0;i<n;i++){float s=0,a=.5f,t=0;int p=6;for(int o=0;o<7;o++){float x=(float)i/n*p,y=(float)j/n*p;int I=(int)x,J=(int)y;x-=I;y-=J;x=x*x*(3-2*x);y=y*y*(3-2*y);s+=a*mixf(mixf(ph(I,J,p,o),ph(I+1,J,p,o),x),mixf(ph(I,J+1,p,o),ph(I+1,J+1,p,o),x),y);t+=a;a*=.55f;p*=2;}TF.d[j*n+i]=clampf((s/t-.5f)*1.45f+.5f);
+    s=0;a=1;t=0;p=6;for(int o=0;o<5;o++){float x=(float)i/n*p,y=(float)j/n*p;int I=(int)floorf(x),J=(int)floorf(y);float d=9;for(int b=-1;b<=1;b++)for(int c=-1;c<=1;c++){float X=I+c+ph(I+c,J+b,p,o+20),Y=J+b+ph(I+c,J+b,p,o+40);d=min(d,(X-x)*(X-x)+(Y-y)*(Y-y));}s+=a*sqrtf(max(0.f,1-d));t+=a;a*=.5f;p*=2;}TB.d[j*n+i]=s/t;}}
+static void loadImgs(const char*dir){for(int i=0;i<8;i++){char b[512];snprintf(b,512,"%s/t%d.pgm",dir,i);FILE*f=fopen(b,"rb");Img I;if(f){int w,h,m;if(fscanf(f,"P5 %d %d %d",&w,&h,&m)==3){fgetc(f);I.w=w;I.h=h;vector<uint8_t>d(w*h);if(fread(d.data(),1,w*h,f)){}I.d.resize(w*h);for(int k=0;k<w*h;k++)I.d[k]=d[k]/255.f;}fclose(f);}if(!I.w){I.w=I.h=8;I.d.assign(64,0);}TI.push_back(I);}}
+int main(int c,char**v){ // render <assets> <outdir> <W> <H> <ss> <first> <last> [step] [offset]
+  std::string as=v[1],od=v[2];int W=atoi(v[3]),H=atoi(v[4]);float ss=atof(v[5]);int a=atoi(v[6]),b=atoi(v[7]),st=c>8?atoi(v[8]):1,of=c>9?atoi(v[9]):0;initTex();loadImgs(as.c_str());
+  for(int k=0;k<3;k++){std::string fn=as+"/sky"+char('0'+k)+".bin";FILE*f=fopen(fn.c_str(),"rb");PN[k].d.resize((size_t)PW*PH*3);if(f&&fread(PN[k].d.data(),4,PN[k].d.size(),f)==PN[k].d.size()){fclose(f);continue;}if(f)fclose(f);makePano(k);f=fopen(fn.c_str(),"wb");fwrite(PN[k].d.data(),4,PN[k].d.size(),f);fclose(f);}
+  Frame F;vector<uint8_t>o;for(int n=a+of;n<=b;n+=st){char fn[512];snprintf(fn,512,"%s/f%05d.ppm",od.c_str(),n);Scene S=scene(n);double t0=omp_get_wtime();render(S,F,(int)(W*ss),(int)(H*ss));double t1=omp_get_wtime();fx(S,F);double t2=omp_get_wtime();post(S,F,W,H,o,n);std::string tmp=std::string(fn)+".tmp";FILE*f=fopen(tmp.c_str(),"wb");fprintf(f,"P6 %d %d 255\n",W,H);fwrite(o.data(),1,o.size(),f);fclose(f);rename(tmp.c_str(),fn);printf("%d %.1f %.1f %.1f\n",n,t1-t0,t2-t1,omp_get_wtime()-t2);fflush(stdout);}}
