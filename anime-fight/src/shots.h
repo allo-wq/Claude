@@ -122,4 +122,4 @@ static Scene shot(int n){Scene S;float T=n/24.f+1e-4f;S.t=T;int s=0;while(s<NSH-
   }return S;}
 
 // Long lens: step back and zoom in so perspective flattens to a drawing.
-static Scene scene(int n){Scene S=shot(n);Cam&c=S.c;float T=n/24.f+1e-4f;int s=0;while(s<NSH-1&&T>=CUT[s+1])s++;if(s==6||s==16)return S;float F=2.f;V d=c.p-c.t;if(d.y<0)F=min(F,max(1.f,(c.t.y-.22f)/-d.y));c.p=c.t+d*F;c.fov=2*atanf(tanf(c.fov*.0087266f)/F)*57.29578f;return S;}
+static Scene scene(int n){Scene S=shot(n);Cam&c=S.c;float T=n/24.f+1e-4f;int s=0;while(s<NSH-1&&T>=CUT[s+1])s++;if(s==6||s==16)return S;float F=STYLE?7.f:2.f;V d=c.p-c.t;if(STYLE){d.y*=.25f;}else if(d.y<0)F=min(F,max(1.f,(c.t.y-.22f)/-d.y));c.p=c.t+d*F;c.fov=2*atanf(tanf(c.fov*.0087266f)/F)*57.29578f;return S;}

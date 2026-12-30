@@ -54,7 +54,8 @@ static inline void groundCol(const Scene&S,V p,V n,float px,V&col,V&sh,float&ink
 }
 // ------------ faceted rock: convex polyhedron from random planes
 struct RockG{V n[14];float d[14];};static const RockG&rockG(int s){static RockG g[24];static bool init=false;if(!init){for(int i=0;i<24;i++)for(int k=0;k<14;k++){float y=1-2*(k+.5f)/14,a=k*2.39996f+h2(i,k)*1.1f,r=sqrtf(1-y*y);g[i].n[k]=norm(V(cosf(a)*r,y,sinf(a)*r)+V(h2(i,k+50)-.5f,h2(i,k+70)-.5f,h2(i,k+90)-.5f)*.5f);g[i].d[k]=.52f+.40f*h2(i,k+20);}init=true;}return g[(s%24+24)%24];}
-struct GP{float t;V n;V col;float ink;int id;V em;};
+static int STYLE=getenv("STYLE")?atoi(getenv("STYLE")):0; // 0 cel, 1 drawn 2D, 2 pixel art
+struct GP{V sh;float t;V n;V col;float ink;int id;V em;};
 struct Frame{int W,H;vector<GP>g;vector<V>c;vector<uint8_t>o;};
 struct Proj{V p,f,r,u;float k;float W,H;float sx,sy;Proj(const Cam&c,int w,int h){p=c.p;f=norm(c.t-c.p);r=norm(cross(f,V(0,1,0)));u=cross(r,f);float cr=cosf(c.roll),s=sinf(c.roll);V r2=r*cr+u*s;u=u*cr-r*s;r=r2;W=w;H=h;k=H*.5f/tanf(c.fov*.5f*.0174533f);sx=c.sx*H;sy=c.sy*H;}
   V ray(float x,float y)const{return norm(f+r*((x-W*.5f-sx)/k)+u*((H*.5f+sy-y)/k));}
@@ -65,16 +66,16 @@ static bool occl(const Body&b,V ro,V rd,float mx){Act a;float t0,t1;if(!gather(b
 static void paint(vector<V>&c,int w,int h,int r){vector<V>o(c.size());
   #pragma omp parallel for schedule(dynamic,8)
   for(int j=0;j<h;j++)for(int i=0;i<w;i++){float bv=1e9;V bm;for(int q=0;q<4;q++){int sx=q&1?0:-r,sy=q&2?0:-r;V m(0);float l2=0,l1=0;int n=0;for(int b=0;b<=r;b++)for(int a=0;a<=r;a++){V k=c[min(h-1,max(0,j+sy+b))*w+min(w-1,max(0,i+sx+a))];float l=dot(k,V(.3f,.55f,.15f));m+=k;l1+=l;l2+=l*l;n++;}float v=l2/n-(l1/n)*(l1/n);if(v<bv){bv=v;bm=m/n;}}o[j*w+i]=bm;}c.swap(o);}
-static void render(Scene&S,Frame&F,int W,int H){F.W=W;F.H=H;F.g.assign(W*H,GP{1e9f,V(0),V(0),0,0,V(0)});F.c.assign(W*H,V(0));Proj P(S.c,W,H);const float pa=1/P.k;const V L=norm(S.m.kdir);const Mood&m=S.m;
+static void render(Scene&S,Frame&F,int W,int H){F.W=W;F.H=H;F.g.assign(W*H,GP{V(0),1e9f,V(0),V(0),0,0,V(0)});F.c.assign(W*H,V(0));Proj P(S.c,W,H);const float pa=1/P.k;const V L=norm(S.m.kdir);const Mood&m=S.m;
   float seaT=0;(void)seaT;const auto&Ms=mesas();
   struct RB{int x0,y0,x1,y1;const Rock*r;};vector<RB>rb;for(auto&r:S.rocks){float x,y,z;if(!P.pr(r.p,x,y,z))continue;float R=r.s*1.35f*P.k/max(z-r.s,.05f);if(R<.6f)continue;if(x+R<0||y+R<0||x-R>=W||y-R>=H)continue;rb.push_back({(int)max(0.f,x-R),(int)max(0.f,y-R),(int)min(W-1.f,x+R),(int)min(H-1.f,y+R),&r});}
   float hmax=.0f,hmin=0;for(auto&c:S.cr){hmax=max(hmax,c.d*.7f);hmin=min(hmin,-c.d*1.4f);}
   V fogc=m.fog;
-  const int BW=(W+1)/2,BH=(H+1)/2;vector<V>bc(BW*BH);vector<float>bt(BW*BH);
+  const int BS=STYLE==2?1:2;const int BW=(W+BS-1)/BS,BH=(H+BS-1)/BS;vector<V>bc(BW*BH);vector<float>bt(BW*BH);
   #pragma omp parallel for schedule(dynamic,6)
-  for(int j=0;j<BH;j++)for(int i=0;i<BW;i++){V rd=P.ray(2*i+1.f,2*j+1.f),ro=P.p;V bg;float bgT=1e9;
+  for(int j=0;j<BH;j++)for(int i=0;i<BW;i++){V rd=P.ray(BS*(i+.5f),BS*(j+.5f)),ro=P.p;V bg;float bgT=1e9;
     // --- background
-    if(S.abstractBg){float x=(2*i-W*.5f)/H,y=(2*j-H*.5f)/H;float c=cosf(S.bgAng),s=sinf(S.bgAng);float a=x*c+y*s,b=-x*s+y*c;float st=TF.at(a*.22f+S.t*2.6f,b*2.1f);float st2=TF.at(a*.13f+S.t*3.7f+.3f,b*5.3f+.2f);bg=mix(S.bg0,S.bg1,sst(.42f,.47f,st));bg=mix(bg,S.bg1*1.7f+V(.1f),sst(.66f,.69f,st2));bg=mix(bg,S.bg0*.45f,sst(.40f,.36f,st2)*.6f);}
+    if(S.abstractBg){float x=(BS*i-W*.5f)/H,y=(BS*j-H*.5f)/H;float c=cosf(S.bgAng),s=sinf(S.bgAng);float a=x*c+y*s,b=-x*s+y*c;float st=TF.at(a*.22f+S.t*2.6f,b*2.1f);float st2=TF.at(a*.13f+S.t*3.7f+.3f,b*5.3f+.2f);bg=mix(S.bg0,S.bg1,sst(.42f,.47f,st));bg=mix(bg,S.bg1*1.7f+V(.1f),sst(.66f,.69f,st2));bg=mix(bg,S.bg0*.45f,sst(.40f,.36f,st2)*.6f);}
     else{
       if(rd.y>-.055f){bg=sky(PN[m.sky],rd);if(m.sky2>0){V b=sky(PN[m.skyB],rd);float k=m.sky2;if(S.split>0){float az=atan2f(rd.x-0.f,-rd.z);float e=asinf(rd.y);float w=S.split*(.25f+1.2f*e)+.10f*(TF.at(e*1.2f,.3f+az*.4f)-.5f)*S.split;float dd=fabsf(az-S.sang)-w;k=1-sst(-.012f,.012f,dd);bg=mix(bg,V(1.5f,1.4f,1.2f),stroke(dd-.02f,.012f,.02f)*.8f*(S.split<1.2f));}bg=mix(bg,b,k);}}
       // ground
@@ -97,7 +98,7 @@ static void render(Scene&S,Frame&F,int W,int H){F.W=W;F.H=H;F.g.assign(W*H,GP{1e
     bc[j*BW+i]=bg;bt[j*BW+i]=bgT;}
   if(!S.abstractBg)paint(bc,BW,BH,max(1,(int)(H/1080.f*2.6f+.5f)));
   #pragma omp parallel for schedule(dynamic,6)
-  for(int j=0;j<H;j++)for(int i=0;i<W;i++){V rd=P.ray(i+.5f,j+.5f),ro=P.p;GP&g=F.g[j*W+i];{float x=clampf((i+.5f)*.5f-.5f,0,BW-1.01f),y=clampf((j+.5f)*.5f-.5f,0,BH-1.01f);int a=(int)x,b=(int)y,a1=min(a+1,BW-1),b1=min(b+1,BH-1);float u=x-a,v=y-b;g.col=mix(mix(bc[b*BW+a],bc[b*BW+a1],u),mix(bc[b1*BW+a],bc[b1*BW+a1],u),v);g.t=bt[(j/2)*BW+i/2];g.id=0;}
+  for(int j=0;j<H;j++)for(int i=0;i<W;i++){V rd=P.ray(i+.5f,j+.5f),ro=P.p;GP&g=F.g[j*W+i];{float x=clampf((i+.5f)/BS-.5f,0,BW-1.01f),y=clampf((j+.5f)/BS-.5f,0,BH-1.01f);int a=(int)x,b=(int)y,a1=min(a+1,BW-1),b1=min(b+1,BH-1);float u=x-a,v=y-b;g.col=mix(mix(bc[b*BW+a],bc[b*BW+a1],u),mix(bc[b1*BW+a],bc[b1*BW+a1],u),v);g.t=bt[(j/BS)*BW+i/BS];g.id=0;}
     // --- rocks
     for(auto&r:rb){if(i<r.x0||i>r.x1||j<r.y0||j>r.y1)continue;const RockG&G=rockG(r.r->seed);const Rock&k=*r.r;V o=k.R.l(ro-k.p)/k.s,d=k.R.l(rd)/k.s;float a=0,b=g.t;int fi=-1;bool ok=true;for(int q=0;q<14;q++){float dn=dot(d,G.n[q]),no=G.d[q]-dot(o,G.n[q]);if(fabsf(dn)<1e-7f){if(no<0){ok=false;break;}continue;}float t=no/dn;if(dn<0){if(t>a){a=t;fi=q;}}else b=min(b,t);if(a>b){ok=false;break;}}
       if(!ok||fi<0||a>=g.t)continue;V n=k.R.w(G.n[fi]);V p=ro+rd*a;V lp=o+d*a;float tx=n3(lp*4+V(k.seed));float dd=dot(n,L)+(tx-.5f)*.1f;V c=k.kind?hex(0x8a5a4c):hex(0xcf9468),s=k.kind?hex(0x4a3046):hex(0x71485f);V q=mix(s*m.shd,c*m.key,sst(m.th,m.th+.04f,dd));q=mix(q,hex(0xf7cd9a)*m.key,sst(.78f,.8f,dd));if(S.glowR>0){float kk=clampf(1-len(p-S.glowP)/S.glowR)*max(0.f,dot(n,norm(S.glowP-p)));q+=c*S.glowC*(sst(.12f,.18f,kk)*.7f);}float fg=1-expf(-a*.0085f);q=mix(q,fogc,fg);g.t=a;g.n=n;g.col=q;g.id=50000+(k.seed&1023)*16+fi;g.ink=0;g.em=V(0);}
@@ -107,6 +108,7 @@ static void render(Scene&S,Frame&F,int W,int H){F.W=W;F.H=H;F.g.assign(W*H,GP{1e
       float d=dot(N,L)+clampf(s.off,-.5f,.5f)*.17f;if(face)d=.6f;float lit=sst(m.th-.018f,m.th+.018f,d);
       if(lit>0){V sp=p+n*.012f+L*.01f;for(auto&o:S.f)if((o.get()==&f||len(o->b.bc-p)<o->b.br+5)&&occl(o->b,sp,L,o.get()==&f?(face?.12f:.55f):9)){lit=0;break;}}
       V c=mix(s.sh*m.shd,s.col*m.key,lit);
+      if(STYLE){V full=s.col*m.key,dk=s.sh*m.shd;if(s.ink>0){full=mix(full,s.sh*.2f,s.ink>.3f?1:0);dk=mix(dk,s.sh*.2f,s.ink>.3f?1:0);}g.t=t;g.n=n;g.col=full;g.sh=dk;g.em=s.em;g.id=(int)(fi+1)*1000+(q->mat==FACE&&q->grp==3?2:q->grp)*4+(q->mat==TOQUE?q->grp:0);g.ink=face?2:1;continue;}
       V hv=norm(L-rd);float sp=s.spec*sst(.93f,.95f,dot(n,hv));c+=V(1,.95f,.85f)*(sp*.35f);
       // rim
       V bl=norm(V(-L.x*.9f,.35f,-.75f*sgn(L.z)));V bw=norm(P.r*(-sgn(dot(L,P.r))*.85f)+P.u*.35f+P.f*.45f);(void)bl;float fz=1+dot(n,rd);float rim=sst(.66f,.69f,fz+.35f*dot(n,bw)-.22f)*sst(0.f,.1f,dot(n,bw));c=mix(c,(s.col*.45f+V(.55f))*m.rim,rim*m.rimA*(face?0.f:.55f*S.m.sky2*(S.m.skyB==1)));
@@ -115,15 +117,24 @@ static void render(Scene&S,Frame&F,int W,int H){F.W=W;F.H=H;F.g.assign(W*H,GP{1e
       if(s.ink>0)c=mix(c,s.sh*.22f+V(.012f,.006f,.018f),s.ink);
       g.t=t;g.n=n;g.col=c;g.em=s.em;g.id=(int)(fi+1)*1000+(q->mat==FACE&&q->grp==3?2:q->grp)*4+(q->mat==TOQUE?q->grp:0);g.ink=1;}
     F.c[j*W+i]=g.col;}
+  if(STYLE){ // shadows are cut from the 2D silhouette of each part, never from 3D form
+    #pragma omp parallel for schedule(dynamic,8)
+    for(int j=0;j<H;j++)for(int i=0;i<W;i++){GP&g=F.g[j*W+i];if(g.id<1000||g.id>=50000)continue;float z=P.k/max(g.t,.1f);bool sh=false;float lx=L.x*P.r.x+L.y*P.r.y+L.z*P.r.z;int dir=lx>0?1:-1;
+      if(g.ink<1.5f){float k=((g.id/4)%250)<20?.030f:.036f;for(int q=1;q<=3&&!sh;q++){int x=i-(int)(dir*k*z*q/3.f*.85f),y=j+(int)(k*z*q/3.f*.55f);if(x<0||y<0||x>=W||y>=H)continue;int o=F.g[y*W+x].id;if(o!=g.id&&(o/1000!=g.id/1000||F.g[y*W+x].t>g.t+.01f))sh=true;}}
+      // drop shadow from whatever overlaps this part (hair on brow, jaw on neck, arm on chest)
+      {float k=g.ink>1.5f?.010f:.030f;for(int q=1;q<=2&&!sh;q++){int x=i+(int)(dir*k*z*q*.25f),y=j-(int)(k*z*q*.5f);if(x<0||y<0||x>=W||y>=H)continue;const GP&o=F.g[y*W+x];if(o.id!=g.id&&o.id/1000==g.id/1000&&o.t<g.t-.012f)sh=true;}}
+      F.c[j*W+i]=sh?g.sh:g.col;}
+  }
+  if(STYLE==2){vector<V>o(F.c);for(int j=0;j<H;j++)for(int i=0;i<W;i++){const GP&g=F.g[j*W+i];if(!g.id)continue;bool e=false;static const int D[4][2]={{1,0},{0,1},{-1,0},{0,-1}};for(int q=0;q<4;q++){int x=min(W-1,max(0,i+D[q][0])),y=min(H-1,max(0,j+D[q][1]));const GP&h=F.g[y*W+x];int a=g.id>=50000?g.id/16:g.id/1000,b=h.id>=50000?h.id/16:h.id/1000;if(a!=b&&h.t>g.t)e=true;else if(h.id!=g.id&&q<2&&g.id<50000&&h.id/1000==g.id/1000&&fabsf(h.t-g.t)>.03f)e=true;}if(e)o[j*W+i]=g.col*.10f+V(.012f,.006f,.02f);}F.c.swap(o);return;}
   // --- ink pass
-  {vector<V>o(F.c);float rad=1.05f*(H/1080.f)*S.inkS;static const int NS=12;
+  {vector<V>o(F.c);float rad=(STYLE?1.35f:1.05f)*(H/1080.f)*S.inkS;static const int NS=12;
   #pragma omp parallel for schedule(dynamic,8)
   for(int j=0;j<H;j++)for(int i=0;i<W;i++){const GP&g=F.g[j*W+i];float sil=0,in=0;V dark=g.col;float dt=g.t;auto G=[&](float x,float y)->const GP&{return F.g[clampf(j+y,0,H-1)<0?0:(int)clampf(j+y+.5f,0,H-1)*W+(int)clampf(i+x+.5f,0,W-1)];};
     float wn=.85f+.35f*TF.at(i*.0021f,j*.0021f);float dist=g.id?g.t:1e9;
     for(int k=0;k<NS;k++){float a=k*6.2831853f/NS;float cx=cosf(a),sy=sinf(a);for(int q=1;q<=2;q++){float r=rad*wn*(q==1?.9f:1.65f);const GP&h=G(cx*r,sy*r);if(h.id==g.id&&(g.id==0||g.id>=50000))continue;bool ch=(g.id&&g.id<50000)||(h.id&&h.id<50000);float tm=min(g.t,h.t);
         if(q==2){ // outer contour, heavier
           bool a1=(g.id/1000)!=(h.id/1000);if(g.id>=50000&&h.id>=50000)a1=(g.id/16!=h.id/16);if(!a1)continue;float far=g.id>=50000||h.id>=50000?sst(26,8,tm):sst(16,3.5f,tm)*.85f+.15f;sil+=far*(ch?1.f:.7f);dark=h.t<dt?h.col:g.col;}
-        else{float far=sst(34,9,tm);if(h.id!=g.id){in+=far*(ch?1.f:.55f)*(fabsf(h.t-g.t)>.012f||dot(h.n,g.n)<.80f?1.f:.0f);}else if(ch){if(fabsf(h.t-g.t)>.045f+.01f*g.t*.4f)in+=far;else if(dot(h.n,g.n)<.10f)in+=.5f*far;}}}}
+        else{float far=sst(34,9,tm);if(h.id!=g.id){in+=far*(ch?1.f:.55f)*(fabsf(h.t-g.t)>.012f||dot(h.n,g.n)<.80f?1.f:.0f);}else if(ch&&!STYLE){if(fabsf(h.t-g.t)>.045f+.01f*g.t*.4f)in+=far;else if(dot(h.n,g.n)<.10f)in+=.5f*far;}}}}
     float a=max(sst(1.2f,4.6f,sil),sst(2.2f,6.0f,in)*.92f);(void)dist;if(a>0){V k=dark*.10f+V(.010f,.005f,.016f);o[j*W+i]=mix(o[j*W+i],k,a);}
     }
   F.c.swap(o);}
