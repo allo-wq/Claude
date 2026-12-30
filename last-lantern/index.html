@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Last Lantern</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud" hidden>
+  <div id="lightbox">
+    <div id="lightlabel"><span>Light</span><span id="lightnum"></span></div>
+    <div id="lightbar"><i id="lightghost"></i><i id="lightfill"></i></div>
+    <div id="skills">
+      <span class="skill" id="sk-flare"><b data-key="flare"></b> Flare</span>
+      <span class="skill" id="sk-dash"><b data-key="dash"></b> Dash</span>
+    </div>
+  </div>
+  <div id="wavebox"><div id="wavename"></div><div id="waveleft"></div></div>
+  <div id="scorebox"></div>
+  <div id="bossbox" hidden><div id="bossname"></div><div id="bossbar"><i id="bossfill"></i></div></div>
+  <div id="banner"></div>
+  <div id="prompt"></div>
+  <div id="taps"><b data-tap="pause">II</b><b data-tap="use">Kindle</b><b data-tap="dash">Dash</b><b data-tap="flare">Flare</b></div>
+</div>
+
+<section class="screen" id="s-title">
+  <h1>Last Lantern</h1>
+  <p class="tag">Your light is your life. Every spark you throw is a piece of it.</p>
+  <div class="menu">
+    <button data-act="start">Light the lantern</button>
+    <button data-act="how">How to play</button>
+  </div>
+  <p class="best" id="best"></p>
+</section>
+
+<section class="screen" id="s-how" hidden>
+  <h2>How to play</h2>
+  <ul class="rules">
+    <li>The bar is your health, your ammo and your sight. At zero, the night takes you.</li>
+    <li>Sparks and flares spend light. Slain shades drop embers that give it back.</li>
+    <li>Shades crawl inside your light and run in the dark. A bright lantern is a safe one.</li>
+    <li>Pay light to a cold brazier and it burns the shades around it for a while.</li>
+    <li>Last ten waves and the sun comes up.</li>
+  </ul>
+  <div class="keys" id="keys"></div>
+  <div class="menu"><button data-act="back">Back</button></div>
+</section>
+
+<section class="screen" id="s-choose" hidden>
+  <h2 id="choosetitle"></h2>
+  <p class="tag">Choose one gift from the ashes</p>
+  <div class="cards" id="cards"></div>
+</section>
+
+<section class="screen" id="s-pause" hidden>
+  <h2>Paused</h2>
+  <div class="menu">
+    <button data-act="resume">Resume</button>
+    <button data-act="restart">Restart</button>
+    <label class="slide">Sound <input type="range" min="0" max="10" data-set="sfx"></label>
+    <label class="slide">Music <input type="range" min="0" max="10" data-set="music"></label>
+    <label class="slide">Screen shake <input type="range" min="0" max="10" data-set="shake"></label>
+    <button data-act="quit">Quit to title</button>
+  </div>
+  <div class="keys" id="keys2"></div>
+</section>
+
+<section class="screen" id="s-over" hidden>
+  <h2 id="overtitle"></h2>
+  <p class="tag" id="overtag"></p>
+  <div class="stats" id="stats"></div>
+  <div class="menu">
+    <button data-act="endless" id="endless">Stay for the next night</button>
+    <button data-act="restart">Light it again</button>
+    <button data-act="quit">Title</button>
+  </div>
+</section>
+
+<script src="art.js"></script>
+<script src="audio.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
